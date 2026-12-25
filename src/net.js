@@ -73,7 +73,7 @@ const Room = {
   get on() { return this.list.filter(m => m.host || Date.now() - m.seen < 14000); },
   async make() {
     this.role = 'host'; this.code = rid(14); this.playing = false; this.cpu = 1;
-    this.list = [{pid: this.pid, name: this.me, face: 'me', host: true, seen: Infinity}];
+    this.list = [{pid: 'host', name: this.me, face: 'me', host: true, seen: Infinity}];
     this.net = new Net(this.code, 'host', m => this.fromGuest(m), ok => { this.linked = ok; this.draw(); });
     this.ix = await this.net.open();
     history.replaceState(null, '', location.pathname + location.search);
