@@ -1,0 +1,5 @@
+{
+  "artifact_slug": "34213a5b-3f01-466f-9a50-e32f6879012c",
+  "note": "友達対戦つきの版。src を直して cd src && python3 build.py で index.html を作り直す。公開版を変えたら sw.js の CACHE の番号を上げる",
+  "url": "https://shimarisu295.github.io/rifujin-card/"
+}

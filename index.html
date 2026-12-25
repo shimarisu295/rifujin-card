@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>理不尽カードゲーム（仮）</title>
+<meta name="claude:search" content="スマホの縦画面で遊ぶ、落書き風の短いカードゲーム。1枚引いて1枚出すだけで、CPU3人と勝ち残りを競う。58枚のカードで突然負けたり勝ったりするパーティーゲームで、ノートと黒ペン、赤ペン、黄色い蛍光ペンの見た目。">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="理不尽カード">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kurenaido&display=swap">
+<style>
+/* 授業中のノート: 白い紙・水色の罫線・黒ペン・赤ペン・蛍光ペン */
+:root{color-scheme:light;--paper:#fff;--rule:#cfe6f3;--ink:#23252b;--red:#d9242f;--mark:#ffe94a;--pale:#6a707c;--line:28px}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--paper)}
+body{color:var(--ink);font:17px/1.45 "Zen Kurenaido","Klee One","Hiragino Maru Gothic ProN",sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+h1,p{margin:0}
+[hidden]{display:none!important}
+#app{position:relative;height:100vh;height:100dvh;max-width:520px;margin:auto;overflow:hidden;
+  background:linear-gradient(90deg,transparent 13px,#f3a9ae 13px 14px,transparent 14px),repeating-linear-gradient(var(--paper) 0 calc(var(--line) - 1px),var(--rule) calc(var(--line) - 1px) var(--line))}
+.sk{display:block;width:100%;height:100%;overflow:visible}
+.sk path{fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.sk .r{stroke:var(--red)}.sk .y{fill:var(--mark);stroke:none}.sk .f{fill:var(--ink)}.sk .w{fill:var(--paper)}
+.sk .b{visibility:hidden}
+.boil .sk .a{animation:bo .5s steps(1) infinite}.boil .sk .b{animation:bo .5s -.25s steps(1) infinite}
+@keyframes bo{0%{visibility:visible}50%{visibility:hidden}}
+.pen{border:2.5px solid var(--ink);border-radius:9px 14px 8px 15px/14px 8px 15px 9px;background:var(--paper)}
+.btn{min-height:50px;padding:6px 18px;font-size:20px}
+.btn:active{transform:translate(1px,2px)}
+.main{background:var(--mark)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app" class="boil">
+
+<style>
+#title{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) 24px calc(20px + env(safe-area-inset-bottom)) 32px;background:inherit}
+#title h1{font-size:clamp(38px,12vw,56px);line-height:1.12;font-weight:400;-webkit-text-stroke:1px var(--ink)}
+#title .sub{margin-top:10px;font-size:17px}
+#title .btn+.btn{margin-top:9px}
+#hero{flex:1;min-height:0;margin:6px 0}
+#title .btn{width:100%;font-size:24px;min-height:58px}
+.how{margin-top:10px;min-height:44px;text-decoration:underline;text-underline-offset:4px}
+</style>
+<section id="title">
+  <h1>理不尽<br>カードゲーム</h1>
+  <p class="sub">1枚引いて、1枚出す。あとは知らない。</p>
+  <div id="hero"></div>
+  <button class="btn pen main" id="start">CPUと遊ぶ</button>
+  <button class="btn pen" id="online" hidden>友達と遊ぶ</button>
+  <button class="how" id="how">遊び方を見る</button>
+</section>
+
+<style>
+#game{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;padding:max(6px,env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)) 20px;gap:5px}
+#foes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.foe{position:relative;text-align:center;height:138px}
+.foe .face{height:62px;width:62px;margin:0 auto -2px}
+.foe .nm{font-size:15px;line-height:1.25;white-space:nowrap}
+.foe .nm i{font-style:normal;color:var(--pale);font-size:13px}
+.foe.now .nm b{background:var(--mark)}
+.nm b{font-weight:400;font-size:17px;padding:0 4px}
+.foe.dead .face{opacity:.22}
+.foe.dead::after{content:"";position:absolute;left:18%;right:18%;top:30px;border-top:4px solid var(--red);transform:rotate(-24deg)}
+.bk{position:absolute;right:4px;top:3px;width:25px;height:35px;font-size:17px;line-height:31px;text-align:center;border-width:2px;border-radius:4px 5px 4px 5px;box-shadow:3px 2px 0 -1px var(--paper),3px 2px 0 1px var(--ink)}
+.pt{position:absolute;left:0;top:2px;color:var(--red);font-size:16px;line-height:1.2}
+.fr{display:flex;gap:3px;justify-content:center;height:42px;padding-top:2px}
+.fr button{flex:0 1 38px;width:38px;height:40px;padding:3px;border-width:2px}
+.fr .th{border-color:var(--red);background:#fff0f0}
+.fr .st{background:var(--mark)}
+#bar{display:flex;gap:6px;align-items:center;min-height:32px;font-size:14px}
+#bar button,#bar span{white-space:nowrap}
+#bar .tag{background:var(--mark);padding:3px 8px;transform:rotate(-1.5deg);min-height:30px;overflow:hidden;text-overflow:ellipsis}
+#deck{margin-left:auto;color:var(--pale)}
+#stage{position:relative;z-index:5;display:flex;flex-direction:column;justify-content:center;gap:8px}
+#msg{text-align:center;font-size:20px;line-height:1.35;padding:0 4px}
+#msg.warn{color:var(--red)}
+.after{text-align:center;color:var(--pale);font-size:15px}
+.big{position:relative;width:254px;flex:none;margin:0 auto;padding:12px 15px 9px;border-width:3px;border-radius:14px 17px 13px 18px/17px 13px 18px 14px;display:flex;flex-direction:column;box-shadow:3px 4px 0 var(--ink)}
+.big h2{margin:0;font-size:23px;font-weight:400;line-height:1.2;text-align:center;-webkit-text-stroke:.5px}
+.big.st h2{background:var(--mark);margin:-12px -15px 0;padding:10px 4px 6px;border-radius:10px 13px 0 0}
+.big .ic{height:92px;width:92px;margin:6px auto 5px}
+.big p{font-size:15px;line-height:1.42}
+.big .sec{color:var(--red);font-size:16px;margin-top:3px}
+.big .hid{display:block;height:19px;width:86%;margin-top:5px}
+.big .hid .sk path{stroke-width:9}
+.big .fl{color:var(--pale);font-size:14px;line-height:1.35;margin-top:6px}
+.big .ty{align-self:flex-end;font-size:13px;line-height:1;color:var(--pale);margin-top:5px}
+.big.thr .ty{color:var(--red)}
+.tape{position:relative;z-index:2;align-self:center;max-width:96%;margin:0 0 -11px;padding:3px 14px;background:var(--mark);font-size:17px;line-height:1.3;text-align:center;transform:rotate(-1.5deg);word-break:auto-phrase;text-wrap:balance}
+.tape.warn{background:var(--red);color:#fff}
+#stage .tape+.big h2{padding-top:7px}#stage .tape+.big.st h2{padding-top:16px}
+#stage:has(.big){justify-content:flex-end;gap:0;padding-bottom:6px}
+.slap{animation:slap .28s cubic-bezier(.2,1.5,.5,1)}
+@keyframes slap{from{transform:translateY(-40px) rotate(-7deg) scale(1.15);opacity:0}}
+.rev{display:flex;justify-content:center;gap:6px}
+.rev div{flex:0 1 84px;text-align:center;padding:5px 2px;font-size:17px;line-height:1.25;white-space:nowrap}
+.rev small{display:block;font-size:14px;color:var(--pale)}
+.rev .bad{color:var(--red);border-color:var(--red)}
+#me{display:flex;align-items:center;gap:8px;min-height:44px}
+#me .nm{white-space:nowrap}
+#me.now .nm b{background:var(--mark)}
+#me .fr{flex:1;justify-content:flex-start}
+#me .pt{position:static}
+#ctl{height:206px;display:flex;flex-direction:column;gap:6px}
+#hand{display:flex;gap:7px;overflow-x:auto;padding:8px 3px 4px;flex:1;scrollbar-width:none}
+#hand::before,#hand::after{content:"";margin:auto}
+.cd{flex:none;width:96px;height:128px;padding:4px 5px;display:flex;flex-direction:column;align-items:center;transition:transform .12s;position:relative;overflow:hidden}
+#hand.many .cd{width:82px}
+.cd .ic{height:62px;width:62px;flex:none;margin:auto 0}
+.cd span{font-size:14px;line-height:1.12;min-height:32px;display:flex;align-items:center;justify-content:center;text-align:center;width:100%}
+.cd.st span{background:var(--mark);margin:-4px -5px 0;width:calc(100% + 10px);padding-top:3px}
+.cd .ln{width:82%;height:18px;flex:none;background:linear-gradient(var(--pale),var(--pale)) 0 3px/100% 1.5px no-repeat,linear-gradient(var(--pale),var(--pale)) 0 9px/92% 1.5px no-repeat,linear-gradient(var(--pale),var(--pale)) 0 15px/60% 1.5px no-repeat;opacity:.55}
+.cd.on{transform:translateY(-7px);border-color:var(--red)}
+.act{display:flex;gap:8px;min-height:54px}
+.act .btn{flex:1}
+.btn:disabled{opacity:.4}
+#ask{flex:1;display:flex;flex-direction:column;gap:8px;justify-content:center}
+#ask p{text-align:center;font-size:20px;line-height:1.3}
+#ask p small{display:block;font-size:15px;color:var(--pale)}
+.ops{display:flex;gap:7px;justify-content:center}
+.ops .btn{flex:1 1 0;max-width:170px;min-height:74px;padding:4px 2px;font-size:19px;line-height:1.15}
+.ops .face,.ops .ic{height:48px;width:48px;margin:0 auto}
+.time{height:7px;border:2px solid var(--ink);border-radius:5px;overflow:hidden;margin:0 14px}
+.time i{display:block;height:100%;background:var(--red);transform-origin:left;animation:tm linear forwards}
+@keyframes tm{to{transform:scaleX(0)}}
+@media (max-height:690px){
+.foe{height:116px}.foe .face{width:48px;height:48px}.fr{height:40px}#bar{min-height:28px}#bar .tag{min-height:26px;padding:1px 7px}#game{gap:3px}
+#ctl{height:170px;gap:4px}.cd{height:108px;width:92px}.act{min-height:46px}.act .btn{min-height:46px}.ops .btn{min-height:68px}#hand{padding:6px 3px 2px}
+.cd span{min-height:28px;font-size:13px}.cd .ic{width:46px;height:46px}.big{width:290px;padding:8px 14px 6px}.big.st h2{margin:-8px -14px 0;padding:6px 4px 4px}.big h2{font-size:21px}.big .ic{width:64px;height:64px;margin:3px auto 2px}.big p{line-height:1.33}.big .ty{margin-top:1px}#me{min-height:42px}}
+</style>
+<section id="game" inert>
+  <div id="foes"></div>
+  <div id="bar"></div>
+  <div id="stage"></div>
+  <div id="me"></div>
+  <div id="ctl"></div>
+</section>
+
+<style>
+.over{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:rgba(255,255,255,.94);text-align:center}
+#out .row{display:flex;justify-content:center;gap:10px;width:100%}
+#out .who{flex:0 1 130px;font-size:19px}
+#out .body{height:150px;position:relative}
+#out h2,#end h2{font-weight:400;margin:0;color:var(--red);font-size:30px;line-height:1.3;-webkit-text-stroke:.6px;transform:rotate(-2deg)}
+.x-fall .body .sk{animation:fall 1.1s .45s ease-in forwards}@keyframes fall{20%{transform:translateY(-14px)}to{transform:translateY(120vh) rotate(40deg)}}
+.x-fly .body .sk{animation:fly 1s .45s ease-in forwards}@keyframes fly{to{transform:translate(70vw,-90vh) rotate(900deg)}}
+.x-squash .body .sk{transform-origin:50% 100%;animation:sq .22s .6s ease-in forwards}@keyframes sq{to{transform:scale(1.5,.12)}}
+.x-squash .body::before{content:"";position:absolute;left:20%;right:20%;top:-50vh;height:60px;border-radius:50%;background:var(--ink);animation:rock .5s .3s ease-in forwards}@keyframes rock{to{top:84px}}
+.x-erase .body .sk{animation:er 1.1s .45s steps(7) forwards}@keyframes er{to{clip-path:inset(0 0 100% 0);opacity:.3}}
+.x-erase .body::after{content:"";position:absolute;width:56px;height:30px;left:35%;bottom:0;background:var(--paper);border:3px solid var(--ink);border-radius:5px;animation:rub 1.1s .45s forwards}@keyframes rub{0%{transform:translate(-26px,0)}20%{transform:translate(26px,-30px)}40%{transform:translate(-26px,-55px)}60%{transform:translate(26px,-80px)}80%{transform:translate(-26px,-105px)}100%{transform:translate(20px,-130px);opacity:0}}
+#end{background:var(--paper)}#end h2{font-size:clamp(32px,10vw,48px)}#msg,#ask p,#out h2,#end h2,#end .why,.cd span,.sub{word-break:auto-phrase;text-wrap:balance}
+#end.good h2{color:var(--ink);background:linear-gradient(transparent 55%,var(--mark) 55%)}
+#end .pic{display:flex;justify-content:center;height:150px;width:100%}
+#end .pic div{flex:0 1 130px}
+#end .why{font-size:20px;line-height:1.5}
+#end .btn{width:min(300px,100%);min-height:58px;font-size:22px}
+#pop{z-index:25;background:rgba(255,255,255,.86)}
+#pop .big{text-align:left;width:min(300px,100%)}#pop .big p{font-size:17px}#pop .big .fl{font-size:15px}#pop .big .ic{width:116px;height:116px}
+#pop .txt{text-align:left;width:100%;max-width:400px;padding:16px 18px;font-size:17px;line-height:1.55;max-height:76vh;overflow:auto}
+#pop .txt p+p{margin-top:10px}
+#pop .txt b{font-weight:400;background:var(--mark)}
+#room{position:absolute;inset:0;z-index:28;overflow:auto;padding:max(20px,env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)) 32px;background:inherit;display:flex;flex-direction:column;gap:10px}
+#room h2{font-weight:400;font-size:32px;line-height:1.2;margin:0;-webkit-text-stroke:.6px}
+#room input{font:inherit;font-size:22px;height:54px;padding:0 14px;width:100%;color:inherit;user-select:text;-webkit-user-select:text}
+#room .main{min-height:58px;font-size:23px}#room .err{color:var(--red);min-height:24px}#room .say{font-size:15px;color:var(--pale);min-height:22px;text-align:center}
+.qr{width:min(210px,56vw);margin:0 auto}.qr svg{display:block;width:100%}
+.mem{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center;font-size:16px;line-height:1.25}.mem .face{width:52px;height:52px;margin:0 auto}.mem small{display:block;font-size:13px;color:var(--pale)}
+.cpu{display:flex;align-items:center;justify-content:center;gap:16px;font-size:19px}.cpu .btn{width:52px;min-height:46px;padding:0}
+#lost{position:absolute;top:env(safe-area-inset-top);left:0;right:0;z-index:40;background:var(--red);color:#fff;text-align:center;font-size:15px;padding:4px}
+.many .nm i{display:none}.many .nm b{font-size:15px;padding:0 1px}.many .face{width:50px;height:50px}.many .bk{right:0;width:21px;height:29px;line-height:25px;font-size:15px}.many .pt{font-size:14px}.many .fr button{flex:0 0 34px;width:34px}.many .fr button+button{margin-left:-20px}
+.rev:has(:nth-child(5)){flex-wrap:wrap}.rev:has(:nth-child(5)) div{flex:0 1 31%}
+.ops.five .btn{font-size:14px}.ops.five .face{width:40px;height:40px}
+#hand+.time{flex:none}#hand:has(+.time){padding-bottom:0}
+</style>
+<section class="over" id="out" hidden></section>
+<section class="over" id="end" hidden></section>
+<section class="over" id="pop" hidden></section>
+<section id="room" hidden></section>
+<div id="lost" role="status" hidden></div>
+</div>
+
+<script src="mqtt.min.js"></script>
+<script src="qrcode.js"></script>
+<script>
+// ===== ルールと進行（画面には触らない。自動対戦のテストにも使う） =====
+// カード定義: f=ひとこと n=名前 t=種類 x=説明 s=伏せる条件 st=星つき pt=点数 vs=追い払える脅威 c=枚数
+const D = {
+  tako:   {n:'大ダコ', t:'脅威', x:'誰か1人の前に、大ダコを連れてくる。次にその人の番が終わるまでに追い払えないと、足にからまれて負け。', f:['8本のうち7本は、とても礼儀正しい。'], die:'大ダコに連れて行かれた', a:'fall'},
+  hachi:  {n:'ハチの巣', t:'脅威', x:'誰か1人の前に、ハチの巣をそっと置いて逃げる。その人は自分の番の終わりまでに片づけないと、刺されて負け。', f:['はちみつが取れるかも、と言った人から走り出した。'], die:'ハチに追われて帰ってこない', a:'fly'},
+  kumo:   {n:'真っ黒な雲', t:'脅威', x:'誰か1人の頭上にだけ、真っ黒な雲を浮かべる。その人の番の終わりまで居座ると、土砂降りで流されて負け。', f:['降水確率は、あなただけ100%です。'], die:'自分だけ土砂降りで流された', a:'fall'},
+  gomu:   {n:'巨大消しゴム', t:'脅威', x:'誰か1人の前に、人より大きい消しゴムを立てる。その人の番の終わりまでにどかせないと、きれいに消されて負け。', f:['カバーには「よく消えます」と書いてある。本当によく消える。'], die:'きれいに消された', a:'erase'},
+  ami:    {n:'虫とり網', t:'対策', vs:['tako','hachi'], x:'自分の前の「大ダコ」か「ハチの巣」をすくって、誰かの前へ放り投げる。どちらもいなければ、素振りをして2枚引く。', f:['夏休みに買ってもらって、2日で飽きたやつ。']},
+  kasa:   {n:'折れた傘', t:'対策', vs:['hachi','kumo'], x:'自分の前の「ハチの巣」か「真っ黒な雲」を、骨の折れた傘で誰かの前へ押し返す。なければ、傘を回して2枚引く。', f:['まだ使える。そう言い続けて3年目。']},
+  dash:   {n:'全力で帰る', t:'対策', vs:['kumo','gomu'], x:'自分の前の「真っ黒な雲」か「巨大消しゴム」を誰かになすりつけ、全力で帰る。なければ、忘れ物を取りに戻って2枚引く。', f:['家までは速い。学校までは遅い。']},
+  yusei:  {n:'油性ペン', t:'対策', vs:['gomu','tako'], x:'自分の前の「巨大消しゴム」か「大ダコ」に落書きし、怒らせて誰かの前へ行かせる。いなければ、手に書いて2枚引く。', f:['水性だと思って机に書いた人の話をしよう。']},
+  hanabi: {n:'しけった花火', t:'花火', c:5, fire:1, x:'自分の前に置く。湿っているので安全。ただし場に花火が4つそろうと、なぜか火がついて全員負け。', f:['去年の夏の残り。おととしの夏の残りかもしれない。','「たぶん大丈夫」は、大丈夫だったためしがない。','乾かそうとした人がいた。もういない。','バケツの水は用意した。飲んでしまった。','しけっているのは花火か、それともこの空気か。']},
+  taikai: {n:'花火大会', t:'花火', x:'会場はここ。全員、手札の花火を白状して自分の前に出す。場に4つ以上そろえば、出した人だけが特等席で勝ち。', f:['場所取りは朝の5時から。ひとりで。']},
+  yubiE:  {n:'せーので指', t:'後出し', x:'「せーの」で全員が指を1〜5本出す。出してから、ひどいことを発表する。', f:['割り切れる人生なんて、つまらない。'], s:'偶数を出した人は負け。'},
+  yubiO:  {n:'せーので指', t:'後出し', x:'「せーの」で全員が指を1〜5本出す。出してから、ひどいことを発表する。', f:['1本余った指の気持ちを考えたことはあるか。'], s:'奇数を出した人は負け。'},
+  janG:   {n:'じゃんけん？', t:'後出し', x:'全員でじゃんけんをする。誰に勝ったかは関係ない。関係あるのは、このあとの一文だけ。', f:['最初はグー。最後もグー。'], s:'グーを出した人は負け。'},
+  janC:   {n:'じゃんけん？', t:'後出し', x:'全員でじゃんけんをする。誰に勝ったかは関係ない。関係あるのは、このあとの一文だけ。', f:['写真を撮るつもりだった人も含む。'], s:'チョキを出した人は負け。'},
+  janP:   {n:'じゃんけん？', t:'後出し', x:'全員でじゃんけんをする。誰に勝ったかは関係ない。関係あるのは、このあとの一文だけ。', f:['手のひらを見せるのは、降参の合図でもある。'], s:'パーを出した人は負け。'},
+  boxH:   {n:'動く箱', t:'後出し', x:'ごそごそ動く箱が届いた。全員、「いる」か「いらない」か答える。開けるのはそのあと。', f:['差出人の欄には「ヘビではない」と書いてあった。'], s:'中身はヘビ。「いる」の人は負け。'},
+  boxN:   {n:'動く箱', t:'後出し', x:'ごそごそ動く箱が届いた。全員、「いる」か「いらない」か答える。開けるのはそのあと。', f:['断った人の顔を、子猫は一生忘れない。'], s:'中身は子猫。「いらない」の人は負け。'},
+  boxE:   {n:'動く箱', t:'後出し', x:'ごそごそ動く箱が届いた。全員、「いる」か「いらない」か答える。開けるのはそのあと。', f:['動いていたのは、あなたの心だった。'], s:'中身は請求書。「いる」の人は手札を1枚失う。'},
+  p8:     {n:'おこづかい', t:'点数', c:3, pt:8, x:'自分の前に置いて8点。15点たまれば勝ち。何の点かは、誰も説明できない。', f:['おばあちゃんは、いつも多めにくれる。','使い道を聞かれたら「文房具」と答えること。','あと7点あれば人生が変わる。たぶん。']},
+  cHand:  {n:'身軽な人', t:'点数', pt:5, x:'荷物は少ないほどいい。出したあと、手札が自分だけ一番少なければ勝ち。違ったら、自分の前に置いて5点で我慢する。', f:['教科書は全部、学校に置いてある。']},
+  cClean: {n:'高みの見物', t:'点数', pt:5, x:'ほかの全員の前に何か置いてあれば、散らかった机を眺めながら勝ち。違ったら、自分の前に置いて5点。', f:['片づけない人を見ると、少し安心する。']},
+  cFire:  {n:'火薬のにおい', t:'点数', pt:5, x:'場に花火がちょうど3つあれば、深呼吸して勝ち。多くても少なくてもだめ。だめなら自分の前に置いて5点。', f:['いいにおいだと思った時点で、もう手遅れ。']},
+  purin:  {n:'プリンか反省文か', t:'読み合い', x:'自分以外が「プリン」か「反省文」を選ぶ。反省文が過半数なら自分が負け。プリンが過半数なら反省文の人が負け。同数なら自分の勝ち。', f:['「反省文を選ぶ人なんていない」と先生は言った。']},
+  yubisa: {n:'犯人はこいつ', t:'読み合い', x:'全員同時に、犯人だと思う人を1人指名する。一番多く指名された人が負け。同数なら、事件はなかったことになる。', f:['何の犯人かは、まだ決まっていない。']},
+  nuke:   {n:'抜けがけ', t:'読み合い', x:'全員、「走る」か「止まる」を選ぶ。1人だけ走れば、まんまと勝ち。2人以上走ったら、走った全員が廊下で怒られて負け。', f:['給食がカレーの日の廊下は、戦場になる。']},
+  saiban: {n:'左隣裁判', t:'読み合い', x:'左隣は有罪か。左隣以外で投票し、賛成が1票でもあれば左隣が負け。ただし全員賛成だと怪しいので、出した人が負け。', f:['弁護人は休みです。']},
+  matta:  {n:'ちょっと待った', t:'割り込み', x:'ほかの人がカードを出した瞬間に叫ぶ。そのカードはなかったことになり、1枚引く。自分の番に出すと、間が持たずに3枚引く。', f:['待ったは1回まで。みんな2回目を言う。']},
+  mizu:   {n:'水を差す', t:'割り込み', x:'誰かが勝った瞬間に、バケツの水をかける。その人も自分も負け。自分の番に出すと、床がぬれるだけ。', f:['うれしそうな顔を見ていたら、手がすべった。']},
+  omae:   {n:'お前のせい', t:'割り込み', x:'自分を含む2人以上が同時に負けるとき、1人を指さす。その人だけが負け、ほかは助かる。自分の番に出しても、誰も聞いていない。', f:['友情は、だいたいこの辺で終わる。']},
+  haisha: {n:'こっそり拝借', t:'その他', x:'誰かの手札を1枚抜き取り、その場ですぐ出す。中身は出すまでわからない。返す予定もない。', f:['「借りるだけ」と言った。いつまでとは言っていない。']},
+  tsuma:  {n:'つまみ食い', t:'その他', x:'自分の前に置く。自分の番が来るたびに、ほかの人の点数カードを1枚つまんで自分のものにする。', f:['味見です。これも味見。最後のも味見。']},
+  warai:  {n:'高笑い', t:'その他', x:'自分の前に置く。ほかの人が負けるたびに高らかに笑い、1枚引く。性格が悪いほど手札が増える。', f:['笑いすぎて、何がおかしかったのか忘れた。']},
+  daidan: {n:'大団円', t:'その他', x:'残っている全員が勝ち。拍手。戦う理由は、最初からなかった。', f:['負けた人にも拍手を。聞こえていればだけど。']},
+  chime:  {n:'終業のチャイム', t:'時限', x:'自分の前に置く。次の自分の番が終わるとチャイムが鳴り、全員負け。自分も負け。なぜ出した。', f:['先生の話は、鳴ってからが長い。'], a:'fall'},
+  inseki: {n:'隕石', t:'即死', x:'残っている誰か1人に隕石が落ちて、その人は負け。狙いは一切つけられない。自分かもしれない。', f:['確率は低いと、昨日のニュースで言っていた。'], die:'隕石が落ちてきた', a:'squash'},
+  kusham: {n:'くしゃみ', t:'即死', x:'出した人が負け。本当に。書き間違いではない。', f:['「誰かがうわさしてるね」が最後の言葉だった。'], die:'自分のくしゃみで飛んでいった', a:'fly'},
+  clock:  {n:'目覚まし時計', t:'時限', x:'3ターン後に鳴る。そのとき番だった人は、布団から出られずに負け。', f:['あと5分。そう言って、もう1時間たった。'], die:'目覚ましが鳴ったのに起きなかった', a:'squash'},
+  abeko:  {n:'あべこべ', t:'時限', x:'世界がひっくり返る。次に負けるはずだった人は、負けずに勝つ。', f:['く書に逆、はとこな事大。']},
+  michi:  {n:'道連れ', t:'時限', x:'自分の前に置き、左隣とそっと手をつなぐ。自分が負けるとき、左隣も一緒に負ける。', f:['トイレにも一緒に行く仲だった。今日までは。'], a:'fall'},
+  // 星つき
+  tachi:  {n:'立入禁止', t:'星', st:1, x:'自分の前に置く。もう誰も、自分の前にカードを置けない。タコも雲も、柵の前で帰っていく。', f:['この先、関係者以外立入禁止。関係者もいない。']},
+  manten: {n:'満点の答案', t:'星', st:1, pt:90, x:'自分の前に置いて90点。ただし先生が合格点を上げたので、これがある間は100点ないと勝てない。', f:['名前を書き忘れていなければ、の話。']},
+  hanabS: {n:'業務用の花火', t:'花火', st:1, fire:1, x:'自分の前に置く。でかい。場に花火が4つそろうと、なぜか火がついて全員負け。', f:['取扱説明書は、最初のページで燃えた。']},
+  sosuu:  {n:'素数の日', t:'星', st:1, x:'全員が指を1〜5本出す。数学の先生がうなずけば、出した人の勝ち。', f:['1は素数ではない。1はそれをまだ気にしている。'], s:'合計が素数なら、出した人の勝ち。'},
+  mane:   {n:'まねっこじゃんけん', t:'星', st:1, x:'全員でじゃんけんをする。勝ち負けの話はしていない。空気の話をしている。', f:['「まねしないで」と同時に言った。'], s:'出した人と違う手の人は負け。'},
+  ichi:   {n:'一番星', t:'星', st:1, pt:5, x:'ほかの誰も星つきを持っていなければ、夜空をひとり占めして勝ち。誰か持っていたら、自分の前に置いて5点。', f:['あれは星じゃなくて飛行機だよ、と言う人がいる。']},
+  fusen:  {n:'ふくらむ風船', t:'星', st:1, x:'誰か1人の前に置く。1ターンごとに左へ回り、回るたびにふくらむ。いつか破裂し、そのとき前にあった人が負け。', f:['ふくらませているのは誰なのか。誰も知らない。'], die:'風船が目の前で破裂した', a:'fly'},
+  kakina: {n:'書き直し', t:'星', st:1, x:'手札に持っていると、負けるときに勝手に使われる。負けをなかったことにして2枚引く。自分の番に出しても2枚引く。', f:['提出したあとで間違いに気づく、いつもの夢。']},
+  sekiga: {n:'席替え', t:'星', st:1, x:'1人選び、席ごと入れ替わる。手札も、前に置いたカードも、面倒ごとも、全部相手のものになる。', f:['窓ぎわの一番後ろは、いつも誰かのもの。']},
+  mouik:  {n:'もう一回', t:'星', st:1, x:'何食わぬ顔で2枚引き、もう一度カードを出す。もし打ち消されたら、ずるがばれて負け。', f:['「今のは練習」は、1日1回まで。'], die:'ずるが見つかった', a:'erase'},
+  nebuso: {n:'寝不足', t:'星', st:1, pt:2, x:'誰か1人の前に置く。その人はもう頭が働かず、出すカードが勝手に決まる。おわびに2点あげる。', f:['昨日は早く寝た。今日の朝5時に。']},
+  urikir: {n:'売り切れ', t:'星', st:1, x:'もう誰もカードを引けない。何があっても引けない。出すカードがなくなった人から負け。', f:['残っているのは、誰も買わないあのパンだけ。']},
+  suberi: {n:'すべり込み', t:'星', st:1, x:'残り2人で自分が負けるとき、勝手に使われる。ぎりぎり間に合って自分の勝ち。自分の番に出すと、早く着きすぎて何も起きない。', f:['出席を取り終わる前なら、遅刻ではない。']},
+};
+const THREAT = ['tako','hachi','kumo','gomu'];
+const HAND = {G:'グー', C:'チョキ', P:'パー'};
+const PRIME = new Set([2,3,5,7,11,13,17,19,23]);
+const PERSONA = {
+  seka: {n:'セカ', d:'せっかち'}, shin: {n:'シン', d:'慎重'},
+  nechi:{n:'ネチ', d:'根に持つ'}, fura: {n:'フラ', d:'気まぐれ'},
+};
+
+class Game {
+  // players: [{name, human, ai, face}]。省略するとCPU戦（human=false なら全員CPU）
+  constructor({human = true, players = null, ui = null, rnd = Math.random} = {}) {
+    this.ui = ui; this.rnd = rnd; this.uid = 0;
+    players ??= [...(human ? [{name: 'あなた', human: true, face: 'me'}] : []), ...Game.cpus(human ? 3 : 4, rnd)];
+    this.P = players.map((q, i) => ({i, human: !!q.human, ai: q.human ? null : q.ai, face: q.face || q.ai, name: q.name, hand: [], front: [], alive: true, grudge: null}));
+    this.deck = this.shuffle(Object.keys(D).flatMap(k => Array.from({length: D[k].c || 1}, () => ({id: ++this.uid, k}))));
+    this.trash = []; this.clocks = []; this.abe = null; this.sold = null;
+    this.over = false; this.winners = []; this.turns = 0; this.cur = null;
+    // 星つきは最初の8枚（手札）と、次の4枚（1周目に引く分）には入れない
+    const star = c => D[c.k].st, plain = this.deck.filter(c => !star(c)), head = plain.slice(0, this.P.length * 3), rest = this.deck.filter(c => !head.includes(c));
+    for (const p of this.P) p.hand = head.splice(0, 2);
+    this.deck = [...rest, ...head]; // 後ろから引く
+  }
+  static cpus(n, rnd = Math.random) { const k = Object.keys(PERSONA); while (k.length > n) k.splice(Math.floor(rnd() * k.length), 1); return k.map(a => ({ai: a, name: PERSONA[a].n})); }
+  shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  pick(a) { return a[Math.floor(this.rnd() * a.length)]; }
+  emit(ev, d = {}) { return this.ui ? this.ui.on(ev, d, this) : undefined; }
+  get live() { return this.P.filter(p => p.alive); }
+  others(p) { return this.live.filter(q => q !== p); }
+  left(p) { for (let j = 1; j < this.P.length; j++) { const q = this.P[(p.i + j) % this.P.length]; if (q.alive) return q; } return p; }
+  legal(p) { return this.others(p).filter(q => !q.front.some(c => c.k === 'tachi')); }
+  pts(p) { return p.front.reduce((s, c) => s + (D[c.k].pt || 0), 0); }
+  get goal() { return this.P.some(p => p.front.some(c => c.k === 'manten')) ? 100 : 15; }
+  fires() { return this.live.reduce((s, p) => s + p.front.filter(c => D[c.k].fire).length, 0); }
+  take(p, k) { const j = p.hand.findIndex(c => c.k === k); if (j < 0) return null; const c = p.hand.splice(j, 1)[0]; this.trash.push(c); return c; }
+  draw(p, n) { let got = 0; if (!this.sold) while (got < n && this.deck.length) { p.hand.push(this.deck.pop()); got++; } return got; }
+
+  // ---- 選ばせる ----
+  async ask(p, q) { return p.human ? await this.ui.ask(p, q, this) : this.think(p, q); }
+  async askAll(ps, make) {
+    return Promise.all(ps.map(async p => ({p, v: await this.ask(p, make(p))}))); // 全員同時に選ぶ
+  }
+  async target(p, list, title) {
+    if (!list.length) return null;
+    return this.P[await this.ask(p, {kind: 'target', title, opts: list.map(q => ({v: q.i, l: q.name}))})];
+  }
+
+  // ---- 勝ち負け ----
+  async lose(ps, why, a) { if (this.over) return; await this.elim(ps, why, a); await this.checkEnd(); }
+  async elim(ps, why, a = 'erase') {
+    ps = [...new Set(ps)].filter(p => p.alive);
+    if (!ps.length || this.over) return;
+    if (ps.length > 1) for (const p of ps) if (p.hand.some(c => c.k === 'omae')) {
+      const yes = await this.ask(p, {kind: 'cut', k: 'omae', title: '「お前のせい」を使う？', note: `${ps.map(q => q.name).join('、')}が負けそう`, opts: [{v: 1, l: '使う'}, {v: 0, l: '使わない'}]});
+      if (!yes) continue;
+      this.take(p, 'omae'); await this.emit('cut', {p, k: 'omae'});
+      const t = await this.target(p, ps.filter(q => q !== p), '誰のせい？');
+      if (t.ai) t.grudge = p.i;
+      ps = [t]; why = `${p.name}に「お前のせい」と言われた`; break;
+    }
+    if (this.abe) { this.trash.push(this.abe); this.abe = null; return this.win(ps, 'あべこべで、負けが勝ちになった'); }
+    const out = [];
+    for (const p of ps) {
+      if (this.take(p, 'kakina')) { this.draw(p, 2); await this.emit('saved', {p, why}); }
+      else if (this.live.length === 2 && this.take(p, 'suberi')) return this.win([p], '負けたと思ったら、すべり込んだ');
+      else out.push(p);
+    }
+    if (!out.length) return;
+    const drag = out.filter(p => p.front.some(c => c.k === 'michi')).map(p => [p, this.left(p)]);
+    for (const p of out) { p.alive = false; this.trash.push(...p.hand.splice(0), ...p.front.splice(0)); }
+    await this.emit('out', {ps: out, why, a});
+    for (const q of this.live) if (q.front.some(c => c.k === 'warai')) { const n = this.draw(q, out.length); if (n) await this.emit('note', {t: `${q.name}が高笑いして${n}枚引いた`}); }
+    for (const [p, q] of drag) if (q.alive) await this.elim([q], `${p.name}の道連れにされた`, 'fall');
+  }
+  async win(ps, why) {
+    if (this.over) return;
+    for (const p of this.live.filter(q => !ps.includes(q))) if (p.hand.some(c => c.k === 'mizu')) {
+      const yes = await this.ask(p, {kind: 'cut', k: 'mizu', title: '「水を差す」を使う？', note: `${ps.map(q => q.name).join('、')}が勝ちそう。使えば自分も負ける`, opts: [{v: 1, l: '使う'}, {v: 0, l: '使わない'}]});
+      if (!yes) continue;
+      this.take(p, 'mizu'); await this.emit('cut', {p, k: 'mizu'});
+      return this.elim([...ps, p], `${p.name}が水を差した`, 'fall');
+    }
+    this.over = true; this.winners = ps; this.why = why;
+  }
+  async checkEnd() {
+    if (this.over) return;
+    if (!this.live.length) { this.over = true; this.winners = []; this.why = '誰も残らなかった'; }
+    else if (this.live.length === 1) await this.win(this.live, '最後まで残っていた');
+  }
+  async checkPts() {
+    const w = this.live.filter(p => this.pts(p) >= this.goal);
+    if (w.length) { await this.win(w, `${this.pts(w[0])}点たまった`); await this.checkEnd(); }
+  }
+  async doWin(ps, why) { await this.win(ps, why); await this.checkEnd(); }
+
+  // ---- 1戦 ----
+  async run() {
+    await this.emit('start');
+    let p = this.pick(this.P);
+    while (!this.over) { await this.turn(p); if (!this.over) p = this.left(p); }
+    await this.emit('end');
+    return this;
+  }
+  async turn(p) {
+    this.cur = p; this.turns++;
+    await this.emit('turn', {p});
+    if (p.front.some(c => c.k === 'tsuma')) {
+      const [q, c] = this.others(p).flatMap(q => q.front.filter(c => D[c.k].pt).map(c => [q, c])).sort((a, b) => D[b[1].k].pt - D[a[1].k].pt)[0] || [];
+      if (c) { q.front.splice(q.front.indexOf(c), 1); p.front.push(c); if (q.ai) q.grudge = p.i; await this.emit('note', {t: `${p.name}が${q.name}の「${D[c.k].n}」をつまみ食い`}); await this.checkPts(); if (this.over || !p.alive) return; }
+    }
+    if (!this.sold) {
+      if (!this.deck.length) return this.lose(this.live, '山札がなくなって、授業も終わった', 'fall');
+      this.draw(p, 1); await this.emit('draw', {p});
+    }
+    do {
+      this.again = false;
+      if (!p.hand.length) { await this.lose([p], '出すカードがなかった', 'erase'); break; }
+      let c;
+      if (p.front.some(c => c.k === 'nebuso')) { c = this.pick(p.hand); await this.emit('note', {t: `${p.name}は寝不足。カードが勝手に決まる`}); }
+      else c = p.human ? await this.ui.choose(p, this) : this.choose(p);
+      await this.play(p, c);
+    } while (this.again && p.alive && !this.over);
+    if (!this.over) await this.endTurn(p);
+  }
+  async endTurn(p) {
+    if (p.alive) {
+      const th = p.front.find(c => THREAT.includes(c.k));
+      if (th) { await this.lose([p], D[th.k].die, D[th.k].a); if (this.over) return; if (p.alive) this.drop(p, th); }
+    }
+    if (p.alive) {
+      const ch = p.front.find(c => c.k === 'chime');
+      if (ch) { if (ch.on) { this.drop(p, ch); await this.lose(this.live, 'チャイムが鳴って、全員おしまい', 'fall'); if (this.over) return; } else ch.on = 1; }
+    }
+    for (const k of [...this.clocks]) {
+      if (k.fresh) { k.fresh = 0; continue; }
+      if (--k.left <= 0) {
+        this.clocks.splice(this.clocks.indexOf(k), 1); this.trash.push(k.c);
+        if (p.alive) { await this.lose([p], D.clock.die, 'squash'); if (this.over) return; }
+        else await this.emit('note', {t: '目覚ましが鳴ったが、もう誰もいなかった'});
+      }
+    }
+    const h = this.live.find(q => q.front.some(c => c.k === 'fusen'));
+    if (h) {
+      const c = h.front.find(c => c.k === 'fusen');
+      c.n = (c.n || 0) + 1;
+      if (c.n > 1 && this.rnd() < .12 + c.n * .06) { this.drop(h, c); await this.lose([h], D.fusen.die, 'fly'); }
+      else { const q = this.left(h); h.front.splice(h.front.indexOf(c), 1); q.front.push(c); await this.emit('note', {t: `風船が${q.name}の前へ。${'少し,だいぶ,かなり,限界まで'.split(',')[Math.min(3, c.n - 1)]}ふくらんでいる`}); }
+    }
+  }
+  drop(p, c) { const j = p.front.indexOf(c); if (j >= 0) { p.front.splice(j, 1); this.trash.push(c); } }
+
+  // ---- カードを出す ----
+  async play(p, c) {
+    p.hand.splice(p.hand.indexOf(c), 1);
+    await this.emit('play', {p, c});
+    for (const q of this.others(p)) if (q.hand.some(x => x.k === 'matta')) {
+      const yes = await this.ask(q, {kind: 'cut', k: 'matta', card: c, by: p, title: '「ちょっと待った」を使う？', note: `${p.name}の「${D[c.k].n}」を打ち消せる`, opts: [{v: 1, l: '使う'}, {v: 0, l: '使わない'}]});
+      if (!yes) continue;
+      this.take(q, 'matta'); this.trash.push(c); this.draw(q, 1);
+      if (p.ai) p.grudge = q.i;
+      await this.emit('cut', {p: q, k: 'matta'});
+      if (c.k === 'mouik') await this.lose([p], D.mouik.die, D.mouik.a);
+      return;
+    }
+    await this.effect(p, c, D[c.k]);
+    if (!this.over) await this.checkPts();
+  }
+  mine(p, c) { p.front.push(c); return this.emit('put', {p, c}); }
+  async effect(p, c, d) {
+    const k = c.k, all = this.live, bin = () => this.trash.push(c);
+    const throwTo = async (card, title) => {
+      const t = await this.target(p, this.legal(p), title);
+      if (!t) { this.trash.push(card); return this.emit('note', {t: '置ける相手がいない。どこかへ消えた'}); }
+      t.front.push(card); if (t.ai) t.grudge = p.i;
+      await this.emit('put', {p: t, c: card});
+    };
+    const reveal = (r, show, bad, verdict) => this.emit('reveal', {p, c, r: r.map(({p, v}) => ({p, l: show(v), bad: bad.includes(p)})), verdict});
+    if (THREAT.includes(k)) return throwTo(c, `「${d.n}」を誰の前に置く？`);
+    if (d.vs) {
+      bin();
+      const th = p.front.find(x => d.vs.includes(x.k));
+      if (!th) return this.emit('note', {t: `${p.name}が${this.draw(p, 2)}枚引いた`});
+      p.front.splice(p.front.indexOf(th), 1);
+      return throwTo(th, `「${D[th.k].n}」を誰に押しつける？`);
+    }
+    if (d.fire) {
+      await this.mine(p, c);
+      if (this.fires() >= 4) { this.clearFire(); await this.lose(this.live, '花火が4つそろって、全部に火がついた', 'fly'); }
+      return;
+    }
+    switch (k) {
+      case 'taikai': {
+        bin(); let n = 0;
+        for (const q of all) for (const x of q.hand.filter(x => D[x.k].fire)) { q.hand.splice(q.hand.indexOf(x), 1); q.front.push(x); n++; }
+        const f = this.fires();
+        await this.emit('note', {t: `手札から${n}つ出て、場の花火は${f}つ`});
+        if (f >= 4) { this.clearFire(); await this.doWin([p], '花火大会が大成功した'); }
+        return;
+      }
+      case 'yubiE': case 'yubiO': case 'sosuu': {
+        bin();
+        const r = await this.askAll(all, q => ({kind: 'yubi', k, own: q === p, card: c, by: p, title: '指を何本出す？', opts: [1,2,3,4,5].map(v => ({v, l: v + '本'}))}));
+        if (k === 'sosuu') {
+          const s = r.reduce((a, x) => a + x.v, 0), ok = PRIME.has(s);
+          await reveal(r, v => v + '本', [], `${d.s}合計は${s}で、素数${ok ? '！' : 'ではない'}`);
+          if (ok) await this.doWin([p], `指の合計が${s}で、素数だった`);
+          return;
+        }
+        const bad = r.filter(x => x.v % 2 === (k === 'yubiE' ? 0 : 1)).map(x => x.p);
+        await reveal(r, v => v + '本', bad, d.s);
+        return this.lose(bad, k === 'yubiE' ? '指が偶数だった' : '指が奇数だった');
+      }
+      case 'janG': case 'janC': case 'janP': case 'mane': {
+        bin();
+        const r = await this.askAll(all, q => ({kind: 'jan', k, own: q === p, card: c, by: p, title: 'じゃんけん、何を出す？', opts: Object.entries(HAND).map(([v, l]) => ({v, l}))}));
+        const key = k === 'mane' ? r.find(x => x.p === p).v : k[3];
+        const bad = r.filter(x => k === 'mane' ? x.v !== key : x.v === key).map(x => x.p);
+        await reveal(r, v => HAND[v], bad, d.s);
+        return this.lose(bad, k === 'mane' ? `${p.name}と違う手を出した` : `${HAND[key]}を出してしまった`);
+      }
+      case 'boxH': case 'boxN': case 'boxE': {
+        bin();
+        const r = await this.askAll(all, q => ({kind: 'box', k, own: q === p, card: c, by: p, title: 'この箱、いる？', opts: [{v: 1, l: 'いる'}, {v: 0, l: 'いらない'}]}));
+        const bad = r.filter(x => k === 'boxN' ? !x.v : x.v).map(x => x.p);
+        await reveal(r, v => v ? 'いる' : 'いらない', bad, d.s);
+        if (k !== 'boxE') return this.lose(bad, k === 'boxH' ? '箱からヘビが出てきた' : '子猫を見捨てた');
+        for (const q of bad) if (q.hand.length) this.trash.push(q.hand.splice(Math.floor(this.rnd() * q.hand.length), 1)[0]);
+        return;
+      }
+      case 'cHand': case 'cClean': case 'cFire': case 'ichi': {
+        const ok = this.cond(p, k, 0);
+        if (!ok) return this.mine(p, c);
+        bin();
+        return this.doWin([p], {cHand: '一番身軽だった', cClean: '高みの見物が成功した', cFire: '花火が3つ、いい匂いだった', ichi: '一番星を見つけた'}[k]);
+      }
+      case 'p8': case 'manten': case 'tsuma': case 'warai': case 'chime': case 'michi': case 'tachi': return this.mine(p, c);
+      case 'purin': {
+        bin();
+        const r = await this.askAll(this.others(p), q => ({kind: 'purin', card: c, by: p, title: 'どっちにする？', opts: [{v: 'p', l: 'プリン'}, {v: 'h', l: '反省文'}]}));
+        const h = r.filter(x => x.v === 'h'), n = r.length - h.length;
+        const bad = h.length > n ? [p] : n > h.length ? h.map(x => x.p) : [];
+        await reveal(r, v => v === 'p' ? 'プリン' : '反省文', bad, h.length > n ? `反省文が多い。${p.name}の負け` : n > h.length ? 'プリンが多い。反省文の人は負け' : `同数。${p.name}の勝ち`);
+        if (h.length === n) return this.doWin([p], 'プリンと反省文が同数だった');
+        return this.lose(bad, h.length > n ? 'みんなが反省文を選んだ' : '1人で反省文を書きに行った');
+      }
+      case 'yubisa': {
+        bin();
+        const r = await this.askAll(all, q => ({kind: 'target', card: c, by: p, title: '犯人は誰？', opts: this.others(q).map(x => ({v: x.i, l: x.name}))}));
+        const cnt = all.map(q => r.filter(x => x.v === q.i).length), m = Math.max(...cnt), top = all.filter((q, j) => cnt[j] === m);
+        for (const x of r) if (this.P[x.v].ai) this.P[x.v].grudge = x.p.i;
+        const bad = top.length === 1 ? top : [];
+        await reveal(r, v => '→' + this.P[v].name, bad, bad.length ? `${m}票で${bad[0].name}が犯人` : '同数なので、全員無罪');
+        return this.lose(bad, '犯人にされた');
+      }
+      case 'nuke': {
+        bin();
+        const r = await this.askAll(all, q => ({kind: 'nuke', card: c, by: p, title: 'どうする？', opts: [{v: 1, l: '走る'}, {v: 0, l: '止まる'}]}));
+        const g = r.filter(x => x.v).map(x => x.p);
+        await reveal(r, v => v ? '走る' : '止まる', g.length > 1 ? g : [], g.length === 1 ? `${g[0].name}だけ走った。勝ち` : g.length ? '走った人が多すぎた。全員負け' : '誰も走らなかった');
+        return g.length === 1 ? this.doWin(g, '1人だけ抜けがけした') : this.lose(g, '廊下を走った', 'fly');
+      }
+      case 'saiban': {
+        bin();
+        const t = this.left(p);
+        const r = await this.askAll(all.filter(q => q !== t), q => ({kind: 'vote', card: c, by: p, own: q === p, sole: all.length === 2, title: `${t.name}は負けるべき？`, opts: [{v: 1, l: '賛成'}, {v: 0, l: '反対'}]}));
+        const y = r.filter(x => x.v).length, bad = y === r.length ? [p] : y ? [t] : [];
+        await reveal(r, v => v ? '賛成' : '反対', [], y === r.length ? `全員賛成。怪しいので${p.name}の負け` : y ? `賛成あり。${t.name}の負け` : '全員反対。何も起きない');
+        return this.lose(bad, bad[0] === p ? '全員賛成で、逆に怪しまれた' : '裁判で負けた');
+      }
+      case 'matta': bin(); return this.emit('note', {t: `${p.name}が${this.draw(p, 3)}枚引いた`});
+      case 'kakina': bin(); return this.emit('note', {t: `${p.name}が${this.draw(p, 2)}枚引いた`});
+      case 'mizu': case 'omae': case 'suberi': bin(); return this.emit('note', {t: '何も起きなかった'});
+      case 'haisha': {
+        bin();
+        const t = await this.target(p, this.others(p).filter(q => q.hand.length), '誰の手札を拝借する？');
+        if (!t) return this.emit('note', {t: '盗める手札がなかった'});
+        const x = this.pick(t.hand); t.hand.splice(t.hand.indexOf(x), 1); p.hand.push(x); if (t.ai) t.grudge = p.i;
+        await this.emit('note', {t: `${p.name}が${t.name}から1枚抜いて、すぐ出す`});
+        return this.play(p, x);
+      }
+      case 'daidan': bin(); return this.doWin(this.live, '大団円。みんなの勝ち');
+      case 'inseki': bin(); return this.lose([this.pick(all)], d.die, d.a);
+      case 'kusham': bin(); return this.lose([p], d.die, d.a);
+      case 'clock': this.clocks.push({c, left: 3, fresh: 1}); return this.emit('put', {c});
+      case 'abeko': this.abe = c; return this.emit('put', {c});
+      case 'urikir': this.sold = c; return this.emit('put', {c});
+      case 'fusen': return throwTo(c, '風船を誰の前に置く？');
+      case 'nebuso': return throwTo(c, '誰を寝不足にする？');
+      case 'sekiga': {
+        bin();
+        const t = await this.target(p, this.others(p), '誰と入れ替わる？');
+        [p.hand, t.hand] = [t.hand, p.hand]; [p.front, t.front] = [t.front, p.front];
+        if (t.ai) t.grudge = p.i;
+        return this.emit('note', {t: `${p.name}と${t.name}が、手札ごと入れ替わった`});
+      }
+      case 'mouik': bin(); this.draw(p, 2); this.again = true; return this.emit('note', {t: `${p.name}が2枚引いて、もう一回`});
+    }
+    throw new Error('効果がない: ' + k);
+  }
+  clearFire() { for (const q of this.live) for (const x of q.front.filter(x => D[x.k].fire)) this.drop(q, x); }
+  // held=1: まだ手札にある / 0: もう出した
+  cond(p, k, held) {
+    const o = this.others(p);
+    if (k === 'cHand') return o.every(q => q.hand.length > p.hand.length - held);
+    if (k === 'cClean') return o.every(q => q.front.length);
+    if (k === 'cFire') return this.fires() === 3;
+    if (k === 'ichi') return o.every(q => !q.hand.some(c => D[c.k].st));
+  }
+
+  // ---- CPUの考え方（他人の手札は見ない） ----
+  choose(p) {
+    if (p.ai === 'fura' && this.rnd() < .55) return this.pick(p.hand);
+    const noise = p.ai === 'shin' ? 5 : 14;
+    return p.hand.map(c => [this.score(p, c) + this.rnd() * noise, c]).sort((a, b) => b[0] - a[0])[0][1];
+  }
+  score(p, c) {
+    const k = c.k, d = D[k], o = this.others(p), two = o.length === 1, th = p.front.filter(x => THREAT.includes(x.k));
+    if (d.pt && k !== 'nebuso') {
+      if (k !== 'ichi' && this.cond(p, k, 1)) return 200;
+      if (this.pts(p) + d.pt >= (k === 'manten' ? 100 : this.goal)) return 190;
+    }
+    if (k === 'taikai') { const n = this.fires() + p.hand.filter(x => D[x.k].fire).length; return n >= 4 ? 200 : n === 3 ? 30 : 2; }
+    if (th.length) {
+      if (d.vs) return th.some(x => d.vs.includes(x.k)) ? 150 : 5;
+      const s = {abeko: 140, daidan: 130, sekiga: 120, mouik: 90, nuke: 70, haisha: 60, sosuu: 60, ichi: 60, kakina: -40, suberi: -40, kusham: -10};
+      return s[k] ?? (d.s ? 50 : 10);
+    }
+    if (d.fire) return this.fires() === 3 ? -80 : this.fires() === 2 ? 4 : 16;
+    if (d.vs) return 15;
+    if (THREAT.includes(k)) return this.legal(p).length ? 36 : -5;
+    if (k === 'purin') return two ? -20 : 24;
+    if (k === 'saiban') return two ? -5 : 20;
+    if (k === 'yubisa') return two ? 6 : 22;
+    if (k === 'tsuma') return o.some(q => this.pts(q)) ? 32 : 12;
+    if (k === 'boxE') return 16;
+    if (d.s) return this.turns <= this.P.length ? 14 : 26;
+    return {p8: 40, cHand: 26, cClean: 26, cFire: 26, ichi: 14, manten: 12, nuke: 16, matta: 3, mizu: -10, omae: -10, suberi: -12, kakina: -15, haisha: 20, warai: 14,
+      daidan: p.ai === 'shin' && this.turns > this.P.length ? 20 : -12, chime: -12, inseki: p.ai === 'seka' ? 26 : 8, kusham: -90, clock: 18, abeko: 14, michi: 20, tachi: 34, fusen: 30, sekiga: this.pts(p) ? 0 : 14, mouik: 34, nebuso: 24, urikir: 8}[k] ?? 10;
+  }
+  think(p, q) {
+    const R = this.rnd(), vs = q.opts.map(o => o.v);
+    switch (q.kind) {
+      case 'target': {
+        if (p.ai === 'nechi' && p.grudge !== null && vs.includes(p.grudge) && R < .85) return p.grudge;
+        if (p.ai !== 'fura' && R < .45) return [...vs].sort((a, b) => this.pts(this.P[b]) - this.pts(this.P[a]))[0];
+        return this.pick(vs);
+      }
+      case 'yubi': return q.own && q.k !== 'sosuu' ? this.pick(q.k === 'yubiE' ? [1,3,5] : [2,4]) : this.pick(vs);
+      case 'jan': return q.own && q.k !== 'mane' ? this.pick(vs.filter(v => v !== q.k[3])) : this.pick(vs);
+      case 'box': return q.own ? (q.k === 'boxN' ? 1 : 0) : +(R < (p.ai === 'shin' ? .35 : .55));
+      case 'purin': return this.live.length === 2 ? (R < .8 ? 'h' : 'p') : R < ({shin: .2, nechi: .6}[p.ai] ?? .4) ? 'h' : 'p';
+      case 'nuke': return +(R < ({shin: .12, seka: .5}[p.ai] ?? .3));
+      case 'vote': return q.sole ? 0 : +(R < ({shin: .3, seka: .7}[p.ai] ?? .5));
+      case 'cut':
+        if (q.k === 'matta') {
+          const d = D[q.card.k], k = q.card.k;
+          if (k === 'mouik') return +(R < .9);
+          if (d.pt && this.pts(q.by) + d.pt >= this.goal) return 1;
+          return +(R < (d.s || ['yubisa','inseki','nuke','taikai'].includes(k) ? .6 : THREAT.includes(k) || d.st ? .3 : .06));
+        }
+        return +(R < (q.k === 'mizu' ? .75 : .97));
+    }
+  }
+}
+
+</script>
+<script>
+{
+// ===== 落書きを描く =====
+// c 円(cx,cy,rx,ry) / l 折れ線 / s なめらかな線。先頭 r=赤 y=蛍光 f=黒塗り w=白塗り
+let seed = 7;
+const jr = () => ((seed = seed * 16807 % 2147483647) / 2147483647 - .5);
+const j = (v, a = 2) => (v + jr() * a).toFixed(1);
+function curve(p, z) {
+  let d = `M${j(p[0][0])} ${j(p[0][1])}`;
+  for (let i = 1; i < p.length - 1; i++) { const m = [(p[i][0] + p[i+1][0]) / 2, (p[i][1] + p[i+1][1]) / 2]; d += `Q${j(p[i][0])} ${j(p[i][1])} ${j(m[0], 1)} ${j(m[1], 1)}`; }
+  const e = p[p.length - 1]; return d + `L${j(e[0], 1)} ${j(e[1], 1)}` + (z ? 'Z' : '');
+}
+function stroke(tok) {
+  const [h, ...n] = tok.trim().split(/[ ,]+/), v = n.map(Number), cls = /^[ryfw]/.test(h) ? h[0] : '', t = h[h.length - 1];
+  let d;
+  if (t === 'c') {
+    const [cx, cy, rx, ry = rx] = v, p = [], s = jr() * 2;
+    for (let i = 0; i <= 15; i++) { const a = s + i / 14 * Math.PI * 2; p.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); }
+    d = curve(p);
+  } else {
+    const p = []; for (let i = 0; i < v.length; i += 2) p.push([v[i], v[i+1]]);
+    if (t === 's') d = curve(p, cls === 'y' || cls === 'f');
+    else d = p.map((q, i) => { if (!i) return `M${j(q[0])} ${j(q[1])}`; const o = p[i-1]; return `Q${j((o[0]+q[0])/2, 4)} ${j((o[1]+q[1])/2, 4)} ${j(q[0])} ${j(q[1])}`; }).join('');
+  }
+  return `<path class="${cls}" d="${d}"/>`;
+}
+const cache = {};
+function sk(src, box = '0 0 100 100') {
+  const k = src + box; if (cache[k]) return cache[k];
+  const t = src.split(';').filter(x => x.trim());
+  return cache[k] = `<svg class="sk" viewBox="${box}" aria-hidden="true"><g class="a">${t.map(stroke).join('')}</g><g class="b">${t.map(stroke).join('')}</g></svg>`;
+}
+const HANDS = {
+  G: 'c 50 52 27 24;l 32 40 32 56;l 44 34 44 54;l 56 34 56 54;l 67 40 67 54;s 26 60 46 66 60 58',
+  C: 's 40 50 28 14 36 10 50 44;s 52 44 66 8 74 12 62 50;c 50 64 24 20;s 32 62 48 70 62 60',
+  P: 's 30 92 28 60 12 44 18 38 32 50;s 32 50 28 16 36 14 42 46;s 42 46 44 8 52 8 53 46;s 53 46 60 12 68 14 64 50;s 64 50 74 26 81 30 72 62 66 92',
+};
+const FW = 'l 50 96 50 60;l 40 60 40 28 60 28 60 60 40 60;l 36 30 50 12 64 30;l 41 40 59 50;';
+const BOX = 'l 18 42 18 88 82 88 82 42 18 42;l 18 42 32 28 94 28 82 42;l 94 28 94 72 82 88;';
+const FIST = 'c 50 66 24 20;s 30 62 48 72 64 62;';
+const ART = {
+  tako: 'c 50 36 27 25;rc 41 34 4;rc 60 34 4;c 50 47 5 4;s 30 55 16 66 24 84 14 90;s 40 60 34 78 42 86 36 95;s 58 60 64 78 56 86 64 95;s 70 55 84 66 76 84 88 90;l 34 14 28 6;l 66 14 72 6',
+  hachi: 's 50 8 30 22 22 44 28 70 50 82 72 70 78 44 70 22 50 8;s 28 34 50 40 73 34;s 23 52 50 60 77 52;fc 50 72 7 6;yc 14 30 8 6;c 14 30 8 6;l 14 24 14 36;yc 88 64 8 6;c 88 64 8 6;l 88 58 88 70;rl 6 20 2 14;rl 94 54 99 48',
+  kumo: 'fs 14 50 8 36 24 26 34 14 52 12 66 14 72 26 90 32 88 50 14 50;rl 52 54 42 70 54 70 44 90;l 22 60 18 76;l 72 60 68 78;l 84 58 81 72;l 32 62 28 82',
+  gomu: 'l 10 62 34 24 92 38 70 78 10 62;l 40 34 24 66;l 58 30 40 72;c 60 48 3;c 74 52 3;rs 58 62 66 58 72 65;s 8 84 20 80 30 86 44 82;l 60 90 66 88',
+  ami: 'c 58 32 27 22;s 34 38 40 70 62 82 78 60 84 36;l 38 48 18 94;l 46 18 70 48;l 62 12 50 50;l 74 18 52 60;l 42 34 80 38',
+  kasa: 's 12 48 20 18 50 10 80 20 90 50;s 12 48 24 40 36 48;s 36 48 50 38 62 48;l 62 48 78 34 90 50;l 50 10 48 76;s 48 76 48 92 34 92 34 82;rl 70 18 84 4;rl 78 24 95 14',
+  dash: 'c 62 18 12;l 56 30 46 58;l 46 58 64 72 56 94;l 46 58 34 74 14 72;l 54 38 74 48 86 38;l 54 38 36 40 28 54;l 4 30 26 30;l 2 46 20 46;l 6 88 22 88',
+  yusei: 'l 22 74 66 20 82 34 38 88 22 74;l 22 74 14 94 38 88;fl 14 94 17 85 24 91 14 94;l 54 36 70 48;rs 46 96 58 88 68 98 82 90',
+  hanabi: FW + 's 72 24 82 18 78 10;s 78 40 90 36 90 26;c 80 60 3', hanabS: 'yc 50 50 46;l 50 98 50 70;l 30 70 30 26 70 26 70 70 30 70;l 24 28 50 4 76 28;l 31 40 69 56;rl 8 20 18 28;rl 92 20 82 28;rl 6 50 18 50;rl 94 50 82 50',
+  taikai: 'rl 50 40 50 10;rl 50 40 74 18;rl 50 40 82 42;rl 50 40 70 64;rl 50 40 50 72;rl 50 40 28 64;rl 50 40 18 42;rl 50 40 26 18;c 50 40 5;c 10 92 6;c 30 92 6;c 50 92 6;c 70 92 6;c 90 92 6',
+  yubi: FIST + 's 38 52 34 14 44 14 46 50;s 52 50 58 14 67 18 60 52', jan: FIST + 'l 38 48 38 62;l 50 46 50 62;l 60 48 60 60;rs 70 24 74 10 88 14 86 26 78 32 78 38;rc 78 46 1.5',
+  box: BOX + 'l 4 50 10 54;l 2 66 10 66;l 4 84 10 80;rs 44 58 46 50 58 52 56 62 50 66 50 72;rc 50 79 1.5',
+  p8: 'c 50 50 36;c 50 50 28;s 50 50 38 42 44 32 54 34 56 42 50 50 38 58 42 70 54 70 60 60 50 50', cHand: 'c 50 22 13;l 50 36 50 66;l 50 44 22 30;l 50 44 78 30;l 50 66 36 92;l 50 66 66 92;s 10 20 18 12 26 20;s 74 20 82 12 90 20;rl 16 80 24 72;rl 84 80 76 72',
+  cClean: 's 4 94 30 60 50 36 70 62 96 94;c 50 14 8;l 50 22 50 36;l 50 26 40 32;l 50 26 62 20;rl 62 20 62 4 78 9 62 14;c 16 84 3;c 28 92 3;c 82 86 3', cFire: 'c 40 52 24 30;c 34 44 3;c 48 44 3;s 40 50 46 60 38 62;s 74 76 66 60 76 46 68 30 78 16;rs 86 80 78 64 90 50 82 36;s 30 72 40 76 48 70',
+  purin: 'yl 24 40 60 40 70 78 14 78 24 40;l 24 40 60 40 70 78 14 78 24 40;fs 24 40 30 50 40 46 50 52 60 40 24 40;s 6 82 42 90 78 82;l 74 12 96 16 90 60 68 56 74 12;rl 78 26 88 28;rl 76 36 88 38;rl 74 46 86 48',
+  yubisa: 's 90 34 64 30 52 34 10 36 8 46 48 48;s 48 48 44 58 54 60;s 54 60 50 70 60 72;s 60 72 60 82 72 80 90 74;l 90 26 90 82;rl 6 20 0 14;rl 4 62 -2 68', nuke: 'c 70 24 10;l 66 34 56 58 72 72 64 92;l 56 58 40 70 26 64;l 64 40 82 50 92 42;c 20 30 7;l 20 38 20 66;l 20 66 12 86;l 20 66 28 86;l 12 50 28 50;rl 88 12 98 6;rl 90 22 99 22',
+  saiban: 'l 20 20 50 8 66 44 36 58 20 20;l 52 30 92 74;l 48 38 86 80;l 10 88 60 88;l 16 78 54 78 54 88;l 16 78 16 88;rl 4 60 14 66;rl 26 60 24 70', matta: 's 30 92 26 60 12 44 18 38 32 50;s 32 50 28 14 36 12 42 46;s 42 46 44 6 52 6 53 46;s 53 46 60 10 68 12 64 50;s 64 50 74 24 81 28 72 62 66 92;rl 88 20 88 50;rc 88 62 2',
+  mizu: 'l 14 26 24 62 58 48 44 14 14 26;s 14 26 30 28 44 14;s 56 44 76 48 78 70;s 50 52 66 60 66 78;rs 62 84 72 92 84 84;c 84 60 3;c 90 78 3;c 56 74 3', omae: 'c 26 22 12;l 26 34 26 66 16 92;l 26 66 38 92;l 26 44 56 40;c 80 46 10;l 80 56 80 76 72 94;l 80 76 90 94;rl 60 24 70 30;rl 78 16 78 28;rl 96 24 88 32',
+  haisha: 'l 48 12 90 20 82 70 40 62 48 12;s 4 88 20 70 34 58 58 48;s 58 48 64 52 54 60 46 62;s 46 66 40 80 22 98;rc 66 40 7', tsuma: 'c 50 44 30;fc 40 38 4;fc 62 38 4;s 34 50 50 70 68 50;s 38 52 50 58 64 52;l 22 82 78 82;c 84 74 9;rs 78 66 84 60 92 66', warai: 'c 50 50 38;s 28 40 36 32 44 40;s 56 40 64 32 72 40;fs 28 54 50 58 74 54 64 78 50 82 36 78 28 54;rl 6 16 14 24;rl 94 16 86 24;rl 50 0 50 8',
+  daidan: 'c 20 30 9;c 50 24 9;c 80 30 9;l 20 40 20 66 12 86;l 20 66 28 86;l 50 34 50 62 42 84;l 50 62 58 84;l 80 40 80 66 72 86;l 80 66 88 86;l 20 48 50 42 80 48;rc 10 10 2;rc 34 8 2;rc 68 8 2;rc 92 12 2', chime: 's 26 70 30 28 50 18 70 28 74 70;l 16 72 84 72;c 50 82 7;c 50 12 5;rs 8 30 2 44 8 58;rs 92 30 98 44 92 58',
+  inseki: 'fc 36 66 24 22;rl 56 48 90 10;rl 48 42 70 8;rl 62 58 96 32;l 6 94 20 90;l 60 94 74 90;l 34 98 44 94', kusham: 'c 34 44 26;l 22 34 30 40;l 30 32 24 42;l 42 32 50 40;l 50 32 42 42;c 38 60 8 7;rl 52 60 90 50;rl 52 64 94 68;rl 50 70 84 88;c 74 44 2;c 82 78 2', clock: 'c 50 56 30;c 28 20 10;c 72 20 10;l 50 56 50 36;l 50 56 64 62;l 30 82 22 94;l 70 82 78 94;rl 6 40 0 34;rl 94 40 100 34;rl 4 60 -4 62;rl 96 60 104 62',
+  abeko: 's 18 42 30 16 64 14 78 36;l 78 36 82 18;l 78 36 60 34;rs 82 60 70 86 36 88 22 66;rl 22 66 18 84;rl 22 66 40 68', michi: 'c 30 24 10;l 30 34 30 60 22 80;l 30 60 38 80;c 72 24 10;l 72 34 72 60 64 80;l 72 60 80 80;rs 30 46 44 56 58 40 72 46;fs 8 92 50 84 94 92 50 98 8 92',
+  tachi: 'yc 50 50 46;rl 10 40 90 40 90 62 10 62 10 40;rl 24 40 14 62;rl 44 40 34 62;rl 64 40 54 62;rl 84 40 74 62;l 24 24 24 92;l 76 24 76 92;l 14 92 34 92;l 66 92 86 92', manten: 'yc 50 50 46;l 22 8 80 12 76 94 18 90 22 8;rl 32 36 32 62;rc 46 48 7 13;rc 64 49 7 13;rs 28 74 50 70 70 76;rs 30 80 50 76 68 82;l 30 20 54 22',
+  sosuu: 'yc 50 50 46;s 14 30 22 18 32 28 14 50 34 50;s 46 24 60 22 52 36 64 42 58 54 46 50;l 90 22 74 22 72 36 86 36 88 50 72 52;l 28 64 50 64 38 92;l 64 66 64 92;l 78 66 78 92', mane: 'yc 50 50 46;s 14 66 20 34 28 34 30 60;s 30 60 38 32 45 36 40 66;c 28 72 14 12;s 60 66 66 34 74 34 76 60;s 76 60 84 32 91 36 86 66;c 74 72 14 12;rl 46 16 58 16;rl 46 24 58 24', ichi: 'yl 50 6 62 38 96 40 69 60 79 94 50 74 21 94 31 60 4 40 38 38 50 6;l 50 6 62 38 96 40 69 60 79 94 50 74 21 94 31 60 4 40 38 38 50 6;c 42 52 2;c 58 52 2;s 42 62 50 68 58 62',
+  fusen: 'yc 50 38 30 34;c 50 38 30 34;l 46 72 54 72 50 66;s 50 72 42 82 56 88 48 99;s 34 28 38 18 46 14;rl 86 14 94 8;rl 90 36 99 36;rl 14 14 6 8;rl 10 36 1 36', kakina: 'yc 50 50 46;l 20 14 68 14 82 28 82 90 20 90 20 14;l 68 14 68 28 82 28;rl 30 40 72 40;rl 32 38 70 46;l 30 58 70 58;l 30 72 56 72', sekiga: 'yc 50 50 46;l 10 44 40 44 40 74;l 10 44 10 78;l 40 74 10 74;l 60 44 90 44 90 74;l 60 44 60 78;l 90 74 60 74;rs 24 34 50 10 76 34;rl 76 34 78 20;rl 76 34 62 30',
+  mouik: 'yc 50 50 46;s 74 30 50 14 24 30 18 54 34 80 62 82 80 62;l 74 30 76 12;l 74 30 56 32;rs 42 42 50 36 58 42 42 62 60 62', nebuso: 'yc 50 50 46;c 46 58 30;s 26 52 34 58 40 52;s 52 52 60 58 66 52;s 28 62 34 66 40 62;s 52 62 58 66 66 62;c 46 74 5 4;l 72 10 86 10 72 24 88 24;l 84 34 94 34 84 44 96 44', urikir: 'yc 50 50 46;l 14 22 86 16 88 62 16 68 14 22;rl 26 34 38 32;rl 32 26 32 52;rl 24 52 42 50;rl 50 30 78 28;rl 50 40 78 38;rl 52 52 78 48;l 32 68 28 94;l 70 64 74 92', suberi: 'yc 50 50 46;c 26 40 10;l 34 46 58 66 92 70;l 58 66 80 54;l 40 52 20 64;l 44 54 58 38;l 4 84 96 84;rl 4 60 14 62;rl 2 72 16 74;rl 64 76 98 78',
+};
+for (const [k, v] of Object.entries({yubiE:'yubi',yubiO:'yubi',janG:'jan',janC:'jan',janP:'jan',boxH:'box',boxN:'box',boxE:'box'})) ART[k] = ART[v];
+const FACE = {
+  me: 'wc 50 46 32;c 50 46 32;fc 39 42 2.6 4;fc 61 42 2.6 4;s 40 58 50 65 60 58;s 40 16 46 4 54 12;s 50 14 60 2 64 14',
+  seka: 'wc 50 46 32;c 50 46 32;rl 28 28 44 36;rl 72 28 56 36;fc 40 43 2.6 3;fc 60 43 2.6 3;l 38 60 44 56 50 61 56 56 62 60;l 86 18 94 10;l 90 28 99 24',
+  shin: 'wc 50 46 32;c 50 46 32;c 38 44 10 9;c 62 44 10 9;l 48 44 52 44;fc 38 44 2.4;fc 62 44 2.4;l 44 63 56 63;s 78 20 84 30 78 34 74 28 78 20',
+  nechi: 'wc 50 46 32;c 50 46 32;l 28 36 46 38;l 54 38 72 36;fc 42 43 3 2.4;fc 66 43 3 2.4;s 38 62 50 56 64 60;l 26 20 32 4;l 38 16 42 0;l 50 14 52 -2;l 62 16 64 2;l 73 22 78 8',
+  fura: 'wc 50 46 32;c 50 46 32;s 32 42 38 36 42 42 38 46 35 42;c 62 42 5;s 36 58 44 66 50 58 56 66 64 58;s 50 14 50 2 62 0 60 8 54 8',
+};
+const TRUNK = ';l 50 78 50 112;l 50 112 34 142;l 50 112 66 142;l 50 90 28 100;l 50 90 74 82';
+Object.assign(FACE, {
+  h1: 'wc 50 46 32;c 50 46 32;fs 18 44 20 22 40 12 62 12 82 24 82 44 74 30 50 26 28 32 18 44;fc 39 46 2.6 4;fc 61 46 2.6 4;s 42 62 50 66 58 62',
+  h2: 'wc 50 46 32;c 50 46 32;c 14 34 9;c 86 34 9;s 24 28 50 20 76 28;s 34 44 39 39 44 44;s 56 44 61 39 66 44;s 40 56 50 66 60 56',
+  h3: 'wc 50 46 32;c 50 46 32;fl 20 26 50 10 84 26 20 26;l 80 26 98 28;fc 40 44 2.6 4;fc 60 44 2.6 4;l 42 61 58 58',
+  h4: 'wc 50 46 32;c 50 46 32;s 20 32 28 16 36 26 42 10 50 24 58 10 64 26 74 16 80 32;c 39 44 5;c 61 44 5;fc 39 44 1.6;fc 61 44 1.6;c 50 61 5 6',
+  h5: 'wc 50 46 32;c 50 46 32;s 18 48 10 66 14 80;s 82 48 90 66 86 80;s 18 44 30 22 50 18 70 22 82 44;fc 40 45 2.6 4;fc 60 45 2.6 4;rc 31 55 4 2;rc 69 55 4 2;s 43 60 50 64 57 60',
+});
+const HUMAN = ['me', 'h1', 'h2', 'h3', 'h4', 'h5'];
+const fk = p => FACE[p.face] ? p.face : p.ai || 'me';
+const face = p => sk(FACE[fk(p)], '10 -4 80 86');
+const body = p => sk(FACE[fk(p)] + TRUNK, '5 -6 92 154');
+
+// ===== 画面 =====
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[<>&"'`]/g, '');
+const ic = k => `<div class="ic">${sk(ART[k])}</div>`;
+// sec: 1=条件は塗りつぶし / 2=条件も見せる
+const SCRIB = 'l 0 8 40 3 80 9 120 3 160 9 200 4 236 9;l 2 14 50 9 100 15 150 9 236 14';
+const big = (k, sec = 2, slap, id = 0) => { const d = D[k], hid = d.s && sec !== 2;
+  return `<div class="big pen ${d.st ? 'st' : ''} ${THREAT.includes(k) ? 'thr' : ''} ${slap ? 'slap' : ''}"><h2>${d.n}</h2>${ic(k)}<p>${d.x}${d.s ? hid ? `<span class="hid" role="img" aria-label="条件は塗りつぶされている">${sk(SCRIB, '0 0 236 18')}</span>` : `<br><span class="sec">${d.s}</span>` : ''}</p>${hid ? '' : `<p class="fl">${d.f[id % d.f.length]}</p>`}<div class="ty">${d.t}${d.st && d.t !== '星' ? '・星' : ''}</div></div>`; };
+const tape = (t, w) => `<p class="tape ${w ? 'warn' : ''}">${t}</p>`;
+const msg = (t, w) => `<p id="msg" class="${w ? 'warn' : ''}">${t}</p>`;
+const stage = h => { $('stage').innerHTML = h; };
+const held = () => $('stage').querySelector('.big')?.outerHTML.replace('slap', '');
+const mini = p => p.front.map(c => `<button class="pen ${THREAT.includes(c.k) ? 'th' : D[c.k].st ? 'st' : ''}" data-k="${c.k}" data-i="${c.id}" aria-label="${D[c.k].n}">${sk(ART[c.k])}</button>`).join('');
+
+// ----- 1人ぶんの画面。V（その人から見える盤面）だけを見て描く -----
+const S = {
+  V: null, sel: null, asking: null, choosing: null, status: '', solo: true, tally: {n: 0, w: 0}, reply: () => {}, tap: () => {},
+  reset(solo, reply, tap = () => {}) { Object.assign(this, {V: null, sel: null, asking: null, choosing: null, status: '', solo, reply, tap}); $('ctl').innerHTML = ''; stage(''); $('out').hidden = $('end').hidden = true; },
+  get me() { return this.V.P[this.V.me]; },
+  nm(i) { return i === this.V.me ? 'あなた' : this.V.P[i].name; },
+  draw() {
+    const V = this.V; if (!V) return;
+    const foes = V.P.map((_, j) => V.P[(V.me + j) % V.P.length]).slice(1);
+    $('foes').style.gridTemplateColumns = `repeat(${foes.length},minmax(0,1fr))`;
+    $('foes').className = foes.length > 3 ? 'many' : '';
+    $('foes').innerHTML = foes.map(p => `<div class="foe ${p.alive ? '' : 'dead'} ${V.cur === p.i && p.alive ? 'now' : ''}">${p.pts ? `<div class="pt">${p.pts}点</div>` : ''}${p.alive ? `<div class="bk pen" aria-label="手札${p.n}枚">${p.n}</div>` : ''}<div class="face">${face(p)}</div><div class="nm"><b>${p.name}</b>${p.off ? '<i>切断中</i>' : p.ai ? `<i>${PERSONA[p.ai].d}</i>` : ''}</div><div class="fr">${mini(p)}</div></div>`).join('');
+    $('bar').innerHTML = [...V.clocks.map(n => ['clock', `目覚まし あと${n}`]), V.abe && ['abeko', 'あべこべ中'], V.sold && ['urikir', '売り切れ'], V.goal === 100 && ['manten', '100点必要']].filter(Boolean).map(([k, t]) => `<button class="tag" data-k="${k}">${t}</button>`).join('') + `<span id="deck">山札 ${V.deck}枚</span>`;
+    const m = this.me;
+    $('me').className = V.cur === m.i && m.alive ? 'now' : '';
+    $('me').innerHTML = `<div class="nm"><b>${this.solo ? 'あなた' : m.name}</b></div>${m.pts ? `<div class="pt">${m.pts}点</div>` : ''}<div class="fr">${mini(m)}</div>`;
+    if (!this.asking) this.hand();
+  },
+  hand() {
+    const V = this.V, m = this.me, can = this.choosing;
+    if (!m.alive) { $('ctl').innerHTML = `<div id="ask"><p>あなたは負けました<small>${this.solo ? '残りは早送りで見られます' : this.status || '最後まで見届けましょう'}</small></p>${this.solo ? '<div class="act"><button class="btn pen main" data-next>次の1戦へ</button></div>' : ''}</div>`; return; }
+    const x = $('hand')?.scrollLeft || 0;
+    if (!V.hand.some(c => c.id === this.sel?.id)) this.sel = null;
+    const sel = this.sel, idle = this.status || (V.cur !== null && V.cur !== V.me ? `${V.P[V.cur].name}の番` : '…');
+    $('ctl').innerHTML = `<div id="hand" class="${V.hand.length > 3 ? 'many' : ''}">${V.hand.map(c => `<button class="cd pen ${D[c.k].st ? 'st' : ''} ${c.id === sel?.id ? 'on' : ''}" data-id="${c.id}"><span>${D[c.k].n}</span>${ic(c.k)}<i class="ln"></i></button>`).join('')}</div>${can?.ms ? this.bar(can) : ''}<div class="act"><button class="btn pen ${can && sel ? 'main' : ''}" data-play ${can && sel ? '' : 'disabled'}>${can ? sel ? `「${D[sel.k].n}」を出す` : '出すカードを選ぶ' : idle}</button></div>`;
+    $('hand').scrollLeft = x;
+  },
+  bar(a) { return `<div class="time"><i style="animation-duration:${a.ms}ms;animation-delay:-${Date.now() - a.at}ms"></i></div>`; },
+  help() { const t = this.me.front.find(c => THREAT.includes(c.k)); return t && D[t.k].n; },
+  recv(m) {
+    if (m.v) this.V = m.v;
+    if (['ev', 'ask', 'choose'].includes(m.t)) $('end').hidden = true;
+    if (m.t === 'ev') { if (m.ev !== 'draw') { this.asking = this.choosing = null; } this.status = ''; this.show(m.ev, m.d); }
+    if (m.t === 'ask') { this.asking = {...m, at: Date.now()}; this.choosing = null; this.ask(m.q); }
+    if (m.t === 'choose') { this.choosing = {...m, at: Date.now()}; this.asking = null; this.sel = null; const h = this.help(); $('out').hidden = true; stage(h ? msg(`「${h}」を今すぐ何とかしないと負け`, 1) : msg('あなたの番。1枚選んで出す')); this.draw(); }
+    if (m.t === 'stop') { this.asking = this.choosing = null; this.draw(); }
+    if (m.t === 'wait') { this.status = m.names.length > 2 ? `あと${m.names.length}人が考え中` : m.names.length ? `${m.names.join('と')}が考え中` : ''; if (!this.asking && !this.choosing && this.V) this.hand(); }
+  },
+  ask(q) {
+    $('out').hidden = true;
+    if (q.card) stage(tape(q.by === this.V.me ? 'あなたのカード' : `${this.nm(q.by)}のカード`) + big(q.card.k, q.by === this.V.me ? 2 : 1, 0, q.card.id));
+    this.draw();
+    const cut = q.kind === 'cut', a = this.asking;
+    const pic = o => q.kind === 'target' ? `<div class="face">${face(this.V.P[o.v])}</div>` : q.kind === 'jan' ? `<div class="ic">${sk(HANDS[o.v])}</div>` : '';
+    $('ctl').innerHTML = `<div id="ask"><p>${q.title}${q.note ? `<small>${q.note}</small>` : ''}</p>${a.ms ? this.bar(a) : ''}<div class="ops ${q.opts.length > 4 && q.kind === 'target' ? 'five' : ''}">${q.opts.map((o, i) => `<button class="btn pen ${cut && o.v ? 'main' : ''}" data-o="${i}">${pic(o)}${o.l}</button>`).join('')}</div></div>`;
+  },
+  answer(i) { const a = this.asking; if (!a) return; this.asking = null; $('ctl').innerHTML = ''; this.status = 'ほかの人を待っています'; this.draw(); this.reply({t: 'ans', id: a.id, v: i}); },
+  playSel() { const a = this.choosing; if (!a || !this.sel) return; this.choosing = null; const id = this.sel.id; this.hand(); this.reply({t: 'ans', id: a.id, v: id}); },
+  show(ev, d) {
+    const V = this.V, mine = d.p === V.me; $('out').hidden = true;
+    this.draw();
+    if (ev === 'start') stage(msg(`手札は2枚。さあ、始まった`));
+    if (ev === 'turn') stage(msg(`${this.nm(d.p)}の番`));
+    if (ev === 'draw' && mine) $('hand')?.scrollTo({left: 999, behavior: 'smooth'});
+    if (ev === 'play') { this.sel = null; stage(tape(`${this.nm(d.p)}が出した`) + big(d.c.k, mine ? 2 : 1, 1, d.c.id)); }
+    if (ev === 'put') {
+      if (mine && V.cur !== V.me && (THREAT.includes(d.c.k) || ['fusen', 'nebuso'].includes(d.c.k))) stage(tape('あなたの前に来た！', 1) + big(d.c.k, 2, 0, d.c.id));
+      else if (d.p !== undefined && d.p !== V.me) { const t = `${this.nm(d.p)}の前に「${D[d.c.k].n}」`; stage(held() ? tape(t) + held() : msg(t)); }
+    }
+    if (ev === 'note') stage(held() ? tape(d.t) + held() : msg(d.t));
+    if (ev === 'reveal') {
+      const row = b => `<div class="rev">${d.r.map(x => `<div class="pen ${b && x.bad ? 'bad' : ''}"><small>${this.nm(x.i)}</small>${x.l}</div>`).join('')}</div>`;
+      stage(d.phase ? row(1) + msg(d.verdict, 1) + (D[d.c.k].s ? `<p class="after">${D[d.c.k].f[0]}</p>` : '') : msg(`「${D[d.c.k].n}」`) + row(0));
+    }
+    if (ev === 'cut') stage(tape(`${this.nm(d.p)}が割り込んだ！`, 1) + big(d.k, 2, 1));
+    if (ev === 'saved') stage(tape(`${this.nm(d.p)}は助かった`) + big('kakina', 2, 1));
+    if (ev === 'out') {
+      const o = $('out'); o.className = 'over x-' + d.a; o.hidden = false;
+      o.innerHTML = `<div class="row">${d.ps.map(i => `<div class="who"><div class="body">${body(V.P[i])}</div>${this.nm(i)}</div>`).join('')}</div><h2>${d.why}</h2>`;
+    }
+    if (ev === 'end') {
+      const w = d.winners, good = w.includes(V.me); this.tally.n++; this.tally.w += good;
+      const e = $('end'); e.className = 'over ' + (good ? 'good' : ''); e.hidden = false;
+      e.innerHTML = `<h2>${good ? (w.length > 1 ? '一緒に勝ち！' : 'あなたの勝ち！') : w.length ? `${w.map(i => V.P[i].name).join('と')}の勝ち` : '全員負け'}</h2><div class="pic">${(w.length ? w : V.P.map(p => p.i)).map(i => `<div>${body(V.P[i])}</div>`).join('')}</div><p class="why">${d.why}<br>${this.tally.n}戦して${this.tally.w}勝</p>`
+        + (this.solo ? '<button class="btn pen main" data-next>もう1戦</button><button class="how" data-title>タイトルへ</button>' : d.host ? '<button class="btn pen main" data-again>もう1戦</button><button class="how" data-room>部屋に戻る</button>' : '<p class="why">部屋の主が、次を始めるのを待っています</p>');
+    }
+  },
+};
+
+// ===== 進行役（ルールを動かすスマホだけで動く。CPU戦でも同じものを使う） =====
+const MASK = {yubiO: 'yubiE', janC: 'janG', janP: 'janG', boxN: 'boxH', boxE: 'boxH'}; // 伏せカードの正体は、公開まで送らない
+const WAIT = {start: 900, turn: 550, draw: 0, play: 3000, put: 900, note: 1400, cut: 1700, saved: 1700, out: 2500};
+class Host {
+  // seats: [{name, human, ai, face, send(msg), off()}]
+  constructor(seats, multi) { this.seats = seats; this.multi = multi; this.dead = false; this.pend = new Map(); this.n = 0; this.G = new Game({players: seats, ui: this}); }
+  run() { return this.G.run().catch(e => { if (e !== 'stop') { console.error(e); throw e; } }); }
+  view(p) {
+    const G = this.G;
+    return {me: p.i, cur: G.cur ? G.cur.i : null, deck: G.deck.length, clocks: G.clocks.map(c => c.left), abe: !!G.abe, sold: !!G.sold, goal: G.goal,
+      P: G.P.map(q => ({i: q.i, name: q.name, ai: q.ai, face: q.face, alive: q.alive, n: q.hand.length, pts: G.pts(q), front: q.front.map(({id, k}) => ({id, k})), off: !!this.seats[q.i].off?.()})), hand: p.hand.map(({id, k}) => ({id, k}))};
+  }
+  card(c, own) { return c && {id: c.id, k: own ? c.k : MASK[c.k] || c.k}; }
+  post(p, m) { m.v = this.view(p); const s = this.seats[p.i]; s.send(m); }
+  cast(ev, d) {
+    for (const p of this.G.P) if (p.human) {
+      const o = {}; for (const [k, v] of Object.entries(d)) o[k] = k === 'p' ? v?.i : k === 'c' ? this.card(v, v && (d.p === p && ev === 'play' || ev !== 'play')) : k === 'ps' ? v.map(q => q.i) : k === 'r' ? v.map(x => ({i: x.p.i, l: x.l, bad: ev === 'reveal' && d.phase ? x.bad : false})) : v;
+      if (ev === 'reveal' && !d.phase) { delete o.verdict; o.c = this.card(d.c, false); }
+      if (ev === 'end') o.host = !!this.seats[p.i].host;
+      const m = {t: 'ev', ev, d: o}; this.seats[p.i].last = m; this.post(p, m);
+    }
+  }
+  wait(ms) {
+    if (!this.G.P.some(p => p.human && p.alive)) ms *= this.multi ? .7 : .4;
+    return new Promise((ok, no) => { const end = () => { clearTimeout(t); this.skip = null; this.dead ? no('stop') : ok(); }; const t = setTimeout(end, ms); this.skip = end; });
+  }
+  tap() { if (!this.multi) this.skip?.(); }
+  stop() { this.dead = true; this.skip?.(); for (const r of [...this.pend.values()]) r.stop(); }
+  async on(ev, d) {
+    if (this.dead) throw 'stop';
+    if (ev === 'end') return this.cast('end', {winners: this.G.winners.map(p => p.i), why: this.G.why});
+    if (ev === 'put' && d.p?.human && d.p !== this.G.cur) { this.cast(ev, d); return this.wait(1500); }
+    if (ev === 'reveal') { this.cast(ev, {...d, phase: 0}); await this.wait(1100); this.cast(ev, {...d, phase: 1}); return this.wait(2600); }
+    this.cast(ev, d);
+    const ms = ev === 'play' && d.p.human && !this.multi ? 900 : WAIT[ev] ?? 900;
+    if (ms) await this.wait(ms);
+  }
+  // 返事を待つ。時間切れ・切断のときは代わりに決める
+  request(p, m, ms, parse, auto) {
+    return new Promise((ok, no) => {
+      const id = ++this.n, end = v => { clearTimeout(t); clearInterval(w); this.pend.delete(id); this.status(); this.dead ? no('stop') : ok(v); };
+      const late = () => { this.seats[p.i].send({t: 'stop'}); end(auto()); };
+      const t = ms ? setTimeout(late, ms + 600) : 0, from = Date.now();
+      const w = setInterval(() => { if (this.seats[p.i].off?.() && Date.now() - from > 2500) late(); }, 1000);
+      const rec = {p, msg: {...m, id, ms}, from, ms, stop: () => end(), got: v => { const r = parse(v); if (r !== undefined) end(r); }};
+      this.pend.set(id, rec); this.post(p, {...rec.msg}); this.status();
+    });
+  }
+  status() {
+    if (!this.multi || this.dead) return;
+    const names = [...new Set([...this.pend.values()].filter(r => r.msg.q?.kind !== 'cut').map(r => r.p.name))];
+    for (const s of this.seats) if (s.human) s.send({t: 'wait', names});
+  }
+  ask(p, q) {
+    const {kind, title, note, opts, by, card} = q;
+    const sq = {kind, title, note, opts, by: by?.i, card: this.card(card, by === p)};
+    const ms = kind === 'cut' ? 7000 : this.multi ? 25000 : 0;
+    return this.request(p, {t: 'ask', q: sq}, ms, i => opts[i]?.v, () => kind === 'cut' ? 0 : this.G.pick(opts).v);
+  }
+  choose(p) { return this.request(p, {t: 'choose'}, this.multi ? 45000 : 0, id => p.hand.find(c => c.id === id), () => this.G.pick(p.hand)); }
+  answer(i, m) { const r = this.pend.get(m.id); if (r && r.p.i === i) r.got(m.v); }
+  // つなぎ直した人に、今の画面を送り直す
+  resync(i) {
+    const p = this.G.P[i], s = this.seats[i]; if (s.last) this.post(p, s.last);
+    for (const r of this.pend.values()) if (r.p === p) this.post(p, {...r.msg, ms: r.ms ? Math.max(500, r.ms - (Date.now() - r.from)) : 0});
+  }
+}
+
+// ===== CPU戦 =====
+let host = null;
+function open() { $('title').hidden = $('room').hidden = true; $('end').hidden = $('out').hidden = true; $('game').inert = false; }
+function crash() { stage(msg('カードが絡まって動かなくなった。次の1戦へ進んでください', 1)); $('ctl').innerHTML = `<div id="ask"><div class="act"><button class="btn pen main" ${S.solo ? 'data-next' : 'data-room'}>${S.solo ? '次の1戦へ' : '部屋に戻る'}</button></div></div>`; }
+function solo() {
+  host?.stop(); open();
+  const h = host = new Host([{name: 'あなた', human: true, face: 'me', send: m => { if (host === h) S.recv(m); }}, ...Game.cpus(3)], false);
+  S.reset(true, m => h.answer(0, m), () => h.tap());
+  h.run().catch(crash);
+}
+function home() { host?.stop(); host = null; $('title').hidden = false; $('room').hidden = $('end').hidden = $('out').hidden = true; $('game').inert = true; }
+
+const pop = h => { $('pop').innerHTML = h + '<button class="btn pen main">閉じる</button>'; $('pop').hidden = false; };
+const HOW = `<div class="txt pen"><p>自分の番に<b>1枚引いて、1枚出す</b>。カードに書いてあることが、そのまま起きます。</p><p>最後の1人になるか、カードの効果で勝てば勝ち。<b>15点</b>ためても勝ちです。</p><p>赤い枠のカードが前に来たら、<b>自分の番の終わりまでに</b>対策カードで追い払わないと負けます。</p><p>黄色い名前のカードは星つき。だいたいひどいことが起きます。</p><p>前に置いてあるカードは、タップで説明が見られます。1人で遊ぶときは、演出もタップで先に進みます。</p></div>`;
+
+$('start').onclick = () => { S.tally = {n: 0, w: 0}; solo(); };
+$('how').onclick = () => pop(HOW);
+$('app').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!$('pop').hidden) { if (b || e.target.id === 'pop') $('pop').hidden = true; return; }
+  if (!b) { if (e.target.closest('#stage,#out,#foes,#me')) S.tap(); return; }
+  const s = b.dataset;
+  if (s.next !== undefined) return solo();
+  if (s.title !== undefined) return home();
+  if (s.k) return pop(big(s.k, 2, 0, +s.i || 0));
+  if (s.o !== undefined) return S.answer(+s.o);
+  if (s.id) { const c = S.V.hand.find(c => c.id === +s.id); if (!c) return; if (!S.choosing) return pop(big(c.k, 2, 0, c.id)); S.sel = c; S.hand(); const h = S.help(); return stage((h ? tape(`「${h}」が来ている！`, 1) : '') + big(c.k, 2, 0, c.id)); }
+  if (s.play !== undefined) return S.playSel();
+  Room?.click?.(s);
+});
+$('hero').innerHTML = sk(FACE.nechi + TRUNK + ';fc 92 24 15 14;rl 102 12 128 -14;rl 94 8 108 -18;rl 108 22 134 6;l -38 60 -14 54 -8 92 -32 98 -38 60;l -30 70 -18 68;rs -28 82 -22 76 -16 84;s -14 72 4 70 26 98;l -44 146 134 146;fs 112 146 118 140 130 140 136 146 112 146', '-48 -20 186 172');
+// ===== 友達と遊ぶ部屋 =====
+// 部屋を作ったスマホが進行役。やりとりは公開の中継サーバーを通るので、部屋のリンクに入っている鍵で暗号化する。
+const RELAY = window.__RELAY || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const AZ = 'abcdefghijkmnpqrstuvwxyz23456789';
+const rid = n => [...crypto.getRandomValues(new Uint8Array(n))].map(x => AZ[x % 32]).join('');
+const store = {get: k => { try { return localStorage.getItem('rifujin-' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('rifujin-' + k, v); } catch {} }};
+const tidy = x => typeof x === 'string' ? esc(x).slice(0, 300) : Array.isArray(x) ? x.map(tidy) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, tidy(v)])) : x;
+const nick = s => esc(String(s || '')).replace(/\s+/g, ' ').trim().slice(0, 6);
+
+class Net {
+  constructor(code, me, onmsg, onlink) { Object.assign(this, {code, me, onmsg, onlink}); this.inq = Promise.resolve(); this.outq = Promise.resolve(); }
+  async open(ix) {
+    const h = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s + this.code)));
+    this.key = await crypto.subtle.importKey('raw', await h('key:'), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    this.base = 'rifujin/' + [...(await h('topic:')).slice(0, 12)].map(b => b.toString(16).padStart(2, '0')).join('') + '/';
+    for (const i of ix === undefined ? RELAY.keys() : [ix]) if (await this.dial(i, ix === undefined)) return i;
+    throw new Error('中継サーバーにつながりません');
+  }
+  dial(i, first) {
+    return new Promise(ok => {
+      const c = this.c = mqtt.connect(RELAY[i], {clientId: 'rfj' + rid(12), keepalive: 20, reconnectPeriod: 1500, connectTimeout: 8000, clean: true});
+      const t = first ? setTimeout(() => { c.end(true); ok(false); }, 8000) : 0;
+      c.on('connect', () => c.subscribe(this.base + this.me, {qos: 1}, () => { clearTimeout(t); this.onlink(true); ok(true); }));
+      c.on('close', () => this.onlink(false)); c.on('error', () => {});
+      c.on('message', (_, buf) => { this.inq = this.inq.then(async () => {
+        const b = new Uint8Array(buf); let m;
+        try { m = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: b.slice(0, 12)}, this.key, b.slice(12)))); } catch { return; }
+        try { this.onmsg(tidy(m)); } catch (e) { console.error(e); }
+      }); });
+    });
+  }
+  send(to, m) {
+    const s = new TextEncoder().encode(JSON.stringify(m));
+    this.outq = this.outq.then(async () => {
+      if (!this.c?.connected) return;
+      const iv = crypto.getRandomValues(new Uint8Array(12)), x = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, this.key, s)), o = new Uint8Array(12 + x.length);
+      o.set(iv); o.set(x, 12); this.c.publish(this.base + to, o, {qos: 1});
+    }).catch(() => {});
+  }
+  wake() { if (this.c && !this.c.connected) this.c.reconnect(); }
+  close() { this.c?.end(true); this.c = null; }
+}
+
+const Room = {
+  net: null, role: null, code: '', ix: 0, list: [], cpu: 0, seen: 0, linked: false, playing: false, timers: [],
+  pid: store.get('pid') || (() => { const p = rid(16); store.set('pid', p); return p; })(),
+  get link() { return `${location.origin}${location.pathname}#${this.code}${this.ix}`; },
+  click(s) {
+    if (s.make !== undefined) return this.name('make');
+    if (s.go !== undefined) return this.enter(s.go);
+    if (s.copy !== undefined) return navigator.clipboard?.writeText(this.link).then(() => { this.say = 'リンクをコピーしました'; this.draw(); }, () => { this.say = 'コピーできませんでした。下のQRコードを使ってください'; this.draw(); });
+    if (s.share !== undefined) return navigator.share?.({title: '理不尽カードゲーム', text: '理不尽カードゲームに参加して', url: this.link}).catch(() => {});
+    if (s.cpu !== undefined) { this.cpu = Math.max(0, Math.min(4, 6 - this.on.length, this.cpu + +s.cpu)); return this.tell(); }
+    if (s.begin !== undefined || s.again !== undefined) return this.begin();
+    if (s.room !== undefined) return this.lobby();
+    if (s.leave !== undefined) return this.leave();
+  },
+  screen(h) { $('title').hidden = true; $('room').hidden = false; $('room').innerHTML = h; },
+  name(mode) {
+    this.screen(`<h2>${mode === 'make' ? '友達と遊ぶ' : '部屋に入る'}</h2><p>1人1台のスマホで、2〜6人まで遊べます。</p><label for="nick">名前（6文字まで）</label><input id="nick" class="pen" maxlength="6" autocomplete="off" value="${nick(store.get('name'))}"><p class="err" id="err"></p><button class="btn pen main" data-go="${mode}">${mode === 'make' ? '部屋を作る' : '入る'}</button><button class="how" data-leave>やめる</button>`);
+  },
+  async enter(mode) {
+    const n = nick($('nick').value); if (!n) { $('err').textContent = '名前を入れてください'; return $('nick').focus(); }
+    store.set('name', n); this.me = n; S.tally = {n: 0, w: 0};
+    this.screen('<h2>つないでいます</h2><p>数秒かかることがあります。</p><button class="how" data-leave>やめる</button>');
+    try { mode === 'make' ? await this.make() : await this.join(); }
+    catch (e) { console.error(e); this.net?.close(); this.screen(`<h2>つながりませんでした</h2><p>電波を確かめて、もう一度試してください。</p><button class="btn pen main" data-go-retry>やり直す</button><button class="how" data-leave>やめる</button>`); $('room').querySelector('[data-go-retry]').onclick = () => this.name(mode); return; }
+    navigator.wakeLock?.request('screen').then(l => this.lock = l, () => {});
+  },
+  every(ms, f) { this.timers.push(setInterval(f, ms)); },
+
+  // --- 部屋の主 ---
+  get on() { return this.list.filter(m => m.host || Date.now() - m.seen < 14000); },
+  async make() {
+    this.role = 'host'; this.code = rid(14); this.playing = false; this.cpu = 1;
+    this.list = [{pid: this.pid, name: this.me, face: 'me', host: true, seen: Infinity}];
+    this.net = new Net(this.code, 'host', m => this.fromGuest(m), ok => { this.linked = ok; this.draw(); });
+    this.ix = await this.net.open();
+    history.replaceState(null, '', location.pathname + location.search);
+    let was = ''; this.every(4000, () => { for (const m of this.list) if (!m.host) this.net.send(m.pid, {t: 'hb'}); const s = this.on.map(m => m.pid).join(); if (s !== was) { was = s; this.tell(); if (this.playing) S.draw(); } });
+    this.lobby();
+  },
+  fromGuest(m) {
+    if (typeof m.pid !== 'string' || !/^[a-z2-9]{16}$/.test(m.pid)) return;
+    let g = this.list.find(x => x.pid === m.pid);
+    if (m.t === 'join') {
+      const fresh = !g;
+      if (!g) {
+        if (this.on.length >= 6) return this.net.send(m.pid, {t: 'full'});
+        const used = this.on.map(x => x.face); g = {pid: m.pid, face: HUMAN.find(f => !used.includes(f)) || 'me'}; this.list.push(g);
+      }
+      let n = nick(m.name) || '名無し'; if (this.list.some(x => x !== g && x.name === n)) n = n.slice(0, 5) + (this.list.indexOf(g) + 1);
+      if (fresh || !this.playing) g.name = n;
+      g.seen = Date.now(); this.cpu = Math.min(this.cpu, 6 - this.on.length); this.tell();
+      const i = host?.seats.findIndex(s => s.pid === m.pid); if (this.playing && i >= 0) host.resync(i);
+    }
+    if (!g) return m.t !== 'bye' && this.net.send(m.pid, {t: 'who'});
+    if (m.t === 'bye') { g.seen = 0; if (!this.playing) this.list = this.list.filter(x => x !== g); return this.tell(); }
+    g.seen = Date.now();
+    if (m.t === 'ans' && this.playing) { const i = host.seats.findIndex(s => s.pid === m.pid); if (i >= 0) host.answer(i, m); }
+  },
+  tell() {
+    const list = this.on.map(m => ({name: m.name, face: m.face, host: !!m.host}));
+    for (const m of this.on) if (!m.host) this.net.send(m.pid, {t: 'lobby', list, cpu: this.cpu, playing: this.playing, inGame: this.playing && host.seats.some(s => s.pid === m.pid)});
+    this.shown = list; this.draw();
+  },
+  lobby() { host?.stop(); host = null; this.playing = false; this.say = ''; this.list = this.on; $('end').hidden = $('out').hidden = true; $('game').inert = true; $('room').hidden = false; this.tell(); },
+  begin() {
+    if (this.role !== 'host' || this.on.length + this.cpu < 2) return;
+    host?.stop(); this.list = this.on; this.playing = true;
+    let h; const seats = this.list.map(m => m.host ? {pid: m.pid, name: m.name, face: m.face, human: true, host: true, send: x => { if (host === h) S.recv(structuredClone(x)); }} : {pid: m.pid, name: m.name, face: m.face, human: true, send: x => { if (host === h) this.net.send(m.pid, x); }, off: () => Date.now() - m.seen > 14000});
+    h = host = new Host([...seats, ...Game.cpus(this.cpu)], true);
+    open(); S.reset(false, m => h.answer(0, m)); this.tell();
+    h.run().catch(crash);
+  },
+
+  // --- 参加者 ---
+  async join() {
+    this.role = 'guest'; const hash = location.hash.slice(1); this.code = hash.slice(0, 14); this.ix = +hash.slice(14) || 0; this.playing = false; this.shown = null;
+    const hello = () => this.net.send('host', {t: 'join', pid: this.pid, name: this.me});
+    this.net = new Net(this.code, this.pid, m => this.fromHost(m, hello), ok => { this.linked = ok; if (ok) hello(); this.note(); });
+    let late; await Promise.race([this.net.open(this.ix), new Promise((_, no) => late = setTimeout(() => no(new Error('時間切れ')), 15000))]); clearTimeout(late);
+    this.seen = Date.now();
+    this.every(4000, () => { this.net.send('host', {t: this.shown ? 'hb' : 'join', pid: this.pid, name: this.me}); this.note(); });
+    if (!this.shown) this.screen('<h2>部屋を探しています</h2><p>部屋の主のスマホで、部屋の画面が開いているか確かめてください。</p><button class="how" data-leave>やめる</button>');
+  },
+  fromHost(m, hello) {
+    this.seen = Date.now(); this.note();
+    if (m.t === 'who') return hello();
+    if (m.t === 'full') { this.end(); return this.screen('<h2>満員でした</h2><p>この部屋は6人でいっぱいです。</p><button class="btn pen main" data-leave>タイトルへ</button>'); }
+    if (m.t === 'gone') { this.end(); return this.screen('<h2>部屋が閉じました</h2><p>部屋の主が解散しました。</p><button class="btn pen main" data-leave>タイトルへ</button>'); }
+    if (m.t === 'lobby') {
+      this.shown = m.list; this.cpu = m.cpu; this.busy = m.playing && !m.inGame;
+      if (!m.inGame) { this.playing = false; $('end').hidden = $('out').hidden = true; $('game').inert = true; $('room').hidden = false; this.draw(); }
+      return;
+    }
+    if (m.t === 'hb') return;
+    if (m.v && !this.playing) { this.playing = true; open(); S.reset(false, a => this.net.send('host', {...a, pid: this.pid})); }
+    if (m.v || S.V) S.recv(m);
+  },
+  note() { const bad = this.role === 'host' ? !this.linked : this.role === 'guest' && this.shown && (!this.linked || Date.now() - this.seen > 14000); $('lost').hidden = !bad; $('lost').textContent = this.role === 'guest' && this.linked ? '部屋の主と通信できません。待っています' : 'つなぎ直しています'; },
+  draw() {
+    this.note(); if (this.playing || !this.shown || !this.role) return;
+    const h = this.role === 'host', l = this.shown, tot = l.length + this.cpu;
+    this.screen(`<h2>${h ? '部屋ができました' : '部屋に入りました'}</h2>
+      ${h ? `<p>友達に、このQRコードを読んでもらうか、リンクを送ってください。</p><div class="qr">${this.qr()}</div><div class="act"><button class="btn pen" data-copy>リンクをコピー</button>${navigator.share ? '<button class="btn pen" data-share>送る</button>' : ''}</div><p class="say">${this.say || ''}</p>` : `<p>${this.busy ? 'いま対戦中です。次の1戦から参加できます。' : '部屋の主が始めるのを待っています。'}</p>`}
+      <div class="mem">${l.map(p => `<div><div class="face">${sk(FACE[p.face] || FACE.me, '10 -4 80 86')}</div>${p.name}${p.host ? '<small>部屋の主</small>' : ''}</div>`).join('')}${this.cpu ? `<div><div class="face">${sk(FACE.fura, '10 -4 80 86')}</div>CPU<small>${this.cpu}人</small></div>` : ''}</div>
+      ${h ? `<div class="cpu"><button class="btn pen" data-cpu="-1" aria-label="CPUを減らす">−</button><span>CPU ${this.cpu}人</span><button class="btn pen" data-cpu="1" aria-label="CPUを増やす">＋</button></div><button class="btn pen main" data-begin ${tot < 2 ? 'disabled' : ''}>${tot}人で始める</button>` : ''}
+      <button class="how" data-leave>${h ? '部屋を閉じる' : '部屋を出る'}</button>`);
+  },
+  qr() { const q = qrcode(0, 'M'); q.addData(this.link); q.make(); const n = q.getModuleCount(); let d = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`; return `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" role="img" aria-label="部屋のQRコード"><path fill="#fff" d="M-3-3h${n + 6}v${n + 6}h-${n + 6}z"/><path d="${d}"/></svg>`; },
+  end() { this.timers.forEach(clearInterval); this.timers = []; const n = this.net; this.net = null; if (n) setTimeout(() => n.close(), 400); this.lock?.release?.(); this.role = null; this.playing = false; this.shown = null; $('lost').hidden = true; },
+  leave() {
+    if (this.role === 'host') for (const m of this.list) { if (!m.host) this.net?.send(m.pid, {t: 'gone'}); }
+    if (this.role === 'guest') this.net?.send('host', {t: 'bye', pid: this.pid});
+    this.end(); history.replaceState(null, '', location.pathname + location.search); home();
+  },
+  boot() { if (/^[a-z2-9]{14}\d$/.test(location.hash.slice(1))) this.name('join'); },
+};
+$('online').hidden = false; $('online').onclick = () => Room.name('make');
+addEventListener('hashchange', () => { if (!Room.role) Room.boot(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden || !Room.role) return; Room.net?.wake(); if (Room.role === 'guest') Room.net?.send('host', {t: 'join', pid: Room.pid, name: Room.me}); navigator.wakeLock?.request('screen').then(l => Room.lock = l, () => {}); });
+Room.boot();
+
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+</body>
+</html>

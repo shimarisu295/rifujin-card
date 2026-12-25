@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>理不尽カードゲーム（仮）</title>
+<meta name="claude:search" content="スマホの縦画面で遊ぶ、落書き風の短いカードゲーム。1枚引いて1枚出すだけで、CPU3人と勝ち残りを競う。58枚のカードで突然負けたり勝ったりするパーティーゲームで、ノートと黒ペン、赤ペン、黄色い蛍光ペンの見た目。">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kurenaido&display=swap">
+<style>
+/* 授業中のノート: 白い紙・水色の罫線・黒ペン・赤ペン・蛍光ペン */
+:root{color-scheme:light;--paper:#fff;--rule:#cfe6f3;--ink:#23252b;--red:#d9242f;--mark:#ffe94a;--pale:#6a707c;--line:28px}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--paper)}
+body{color:var(--ink);font:17px/1.45 "Zen Kurenaido","Klee One","Hiragino Maru Gothic ProN",sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+h1,p{margin:0}
+[hidden]{display:none!important}
+#app{position:relative;height:100vh;height:100dvh;max-width:520px;margin:auto;overflow:hidden;
+  background:linear-gradient(90deg,transparent 13px,#f3a9ae 13px 14px,transparent 14px),repeating-linear-gradient(var(--paper) 0 calc(var(--line) - 1px),var(--rule) calc(var(--line) - 1px) var(--line))}
+.sk{display:block;width:100%;height:100%;overflow:visible}
+.sk path{fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.sk .r{stroke:var(--red)}.sk .y{fill:var(--mark);stroke:none}.sk .f{fill:var(--ink)}.sk .w{fill:var(--paper)}
+.sk .b{visibility:hidden}
+.boil .sk .a{animation:bo .5s steps(1) infinite}.boil .sk .b{animation:bo .5s -.25s steps(1) infinite}
+@keyframes bo{0%{visibility:visible}50%{visibility:hidden}}
+.pen{border:2.5px solid var(--ink);border-radius:9px 14px 8px 15px/14px 8px 15px 9px;background:var(--paper)}
+.btn{min-height:50px;padding:6px 18px;font-size:20px}
+.btn:active{transform:translate(1px,2px)}
+.main{background:var(--mark)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app" class="boil">
+
+<style>
+#title{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) 24px calc(20px + env(safe-area-inset-bottom)) 32px;background:inherit}
+#title h1{font-size:clamp(38px,12vw,56px);line-height:1.12;font-weight:400;-webkit-text-stroke:1px var(--ink)}
+#title .sub{margin-top:10px;font-size:17px}
+#hero{flex:1;min-height:0;margin:6px 0}
+#title .btn{width:100%;font-size:24px;min-height:58px}
+#title .how{margin-top:10px;min-height:44px;text-decoration:underline;text-underline-offset:4px}
+</style>
+<section id="title">
+  <h1>理不尽<br>カードゲーム</h1>
+  <p class="sub">1枚引いて、1枚出す。あとは知らない。</p>
+  <div id="hero"></div>
+  <button class="btn pen main" id="start">はじめる</button>
+  <button class="how" id="how">遊び方を見る</button>
+</section>
+
+<style>
+#game{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;padding:max(6px,env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)) 20px;gap:5px}
+#foes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.foe{position:relative;text-align:center;height:138px}
+.foe .face{height:62px;width:62px;margin:0 auto -2px}
+.foe .nm{font-size:15px;line-height:1.25;white-space:nowrap}
+.foe .nm i{font-style:normal;color:var(--pale);font-size:13px}
+.foe.now .nm b{background:var(--mark)}
+.nm b{font-weight:400;font-size:17px;padding:0 4px}
+.foe.dead .face{opacity:.22}
+.foe.dead::after{content:"";position:absolute;left:18%;right:18%;top:30px;border-top:4px solid var(--red);transform:rotate(-24deg)}
+.bk{position:absolute;right:4px;top:3px;width:25px;height:35px;font-size:17px;line-height:31px;text-align:center;border-width:2px;border-radius:4px 5px 4px 5px;box-shadow:3px 2px 0 -1px var(--paper),3px 2px 0 1px var(--ink)}
+.pt{position:absolute;left:0;top:2px;color:var(--red);font-size:16px;line-height:1.2}
+.fr{display:flex;gap:3px;justify-content:center;height:42px;padding-top:2px}
+.fr button{flex:0 1 38px;width:38px;height:40px;padding:3px;border-width:2px}
+.fr .th{border-color:var(--red);background:#fff0f0}
+.fr .st{background:var(--mark)}
+#bar{display:flex;gap:6px;align-items:center;min-height:32px;font-size:14px}
+#bar button,#bar span{white-space:nowrap}
+#bar .tag{background:var(--mark);padding:3px 8px;transform:rotate(-1.5deg);min-height:30px;overflow:hidden;text-overflow:ellipsis}
+#deck{margin-left:auto;color:var(--pale)}
+#stage{position:relative;z-index:5;display:flex;flex-direction:column;justify-content:center;gap:8px}
+#msg{text-align:center;font-size:20px;line-height:1.35;padding:0 4px}
+#msg.warn{color:var(--red)}
+.after{text-align:center;color:var(--pale);font-size:15px}
+.big{position:relative;width:254px;flex:none;margin:0 auto;padding:12px 15px 9px;border-width:3px;border-radius:14px 17px 13px 18px/17px 13px 18px 14px;display:flex;flex-direction:column;box-shadow:3px 4px 0 var(--ink)}
+.big h2{margin:0;font-size:23px;font-weight:400;line-height:1.2;text-align:center;-webkit-text-stroke:.5px}
+.big.st h2{background:var(--mark);margin:-12px -15px 0;padding:10px 4px 6px;border-radius:10px 13px 0 0}
+.big .ic{height:92px;width:92px;margin:6px auto 5px}
+.big p{font-size:15px;line-height:1.42}
+.big .sec{color:var(--red);font-size:16px;margin-top:3px}
+.big .hid{display:block;height:19px;width:86%;margin-top:5px}
+.big .hid .sk path{stroke-width:9}
+.big .fl{color:var(--pale);font-size:14px;line-height:1.35;margin-top:6px}
+.big .ty{align-self:flex-end;font-size:13px;line-height:1;color:var(--pale);margin-top:5px}
+.big.thr .ty{color:var(--red)}
+.tape{position:relative;z-index:2;align-self:center;max-width:96%;margin:0 0 -11px;padding:3px 14px;background:var(--mark);font-size:17px;line-height:1.3;text-align:center;transform:rotate(-1.5deg);word-break:auto-phrase;text-wrap:balance}
+.tape.warn{background:var(--red);color:#fff}
+#stage .tape+.big h2{padding-top:7px}#stage .tape+.big.st h2{padding-top:16px}
+#stage:has(.big){justify-content:flex-end;gap:0;padding-bottom:6px}
+.slap{animation:slap .28s cubic-bezier(.2,1.5,.5,1)}
+@keyframes slap{from{transform:translateY(-40px) rotate(-7deg) scale(1.15);opacity:0}}
+.rev{display:flex;justify-content:center;gap:6px}
+.rev div{flex:0 1 84px;text-align:center;padding:5px 2px;font-size:17px;line-height:1.25;white-space:nowrap}
+.rev small{display:block;font-size:14px;color:var(--pale)}
+.rev .bad{color:var(--red);border-color:var(--red)}
+#me{display:flex;align-items:center;gap:8px;min-height:44px}
+#me .nm{white-space:nowrap}
+#me.now .nm b{background:var(--mark)}
+#me .fr{flex:1;justify-content:flex-start}
+#me .pt{position:static}
+#ctl{height:206px;display:flex;flex-direction:column;gap:6px}
+#hand{display:flex;gap:7px;overflow-x:auto;padding:8px 3px 4px;flex:1;scrollbar-width:none}
+#hand::before,#hand::after{content:"";margin:auto}
+.cd{flex:none;width:96px;height:128px;padding:4px 5px;display:flex;flex-direction:column;align-items:center;transition:transform .12s;position:relative;overflow:hidden}
+#hand.many .cd{width:82px}
+.cd .ic{height:62px;width:62px;flex:none;margin:auto 0}
+.cd span{font-size:14px;line-height:1.12;min-height:32px;display:flex;align-items:center;justify-content:center;text-align:center;width:100%}
+.cd.st span{background:var(--mark);margin:-4px -5px 0;width:calc(100% + 10px);padding-top:3px}
+.cd .ln{width:82%;height:18px;flex:none;background:linear-gradient(var(--pale),var(--pale)) 0 3px/100% 1.5px no-repeat,linear-gradient(var(--pale),var(--pale)) 0 9px/92% 1.5px no-repeat,linear-gradient(var(--pale),var(--pale)) 0 15px/60% 1.5px no-repeat;opacity:.55}
+.cd.on{transform:translateY(-7px);border-color:var(--red)}
+.act{display:flex;gap:8px;min-height:54px}
+.act .btn{flex:1}
+.btn:disabled{opacity:.4}
+#ask{flex:1;display:flex;flex-direction:column;gap:8px;justify-content:center}
+#ask p{text-align:center;font-size:20px;line-height:1.3}
+#ask p small{display:block;font-size:15px;color:var(--pale)}
+.ops{display:flex;gap:7px;justify-content:center}
+.ops .btn{flex:1 1 0;max-width:170px;min-height:74px;padding:4px 2px;font-size:19px;line-height:1.15}
+.ops .face,.ops .ic{height:48px;width:48px;margin:0 auto}
+.time{height:7px;border:2px solid var(--ink);border-radius:5px;overflow:hidden;margin:0 14px}
+.time i{display:block;height:100%;background:var(--red);transform-origin:left;animation:tm linear forwards}
+@keyframes tm{to{transform:scaleX(0)}}
+@media (max-height:690px){
+.foe{height:116px}.foe .face{width:48px;height:48px}.fr{height:40px}#bar{min-height:28px}#bar .tag{min-height:26px;padding:1px 7px}#game{gap:3px}
+#ctl{height:170px;gap:4px}.cd{height:108px;width:92px}.act{min-height:46px}.act .btn{min-height:46px}.ops .btn{min-height:68px}#hand{padding:6px 3px 2px}
+.cd span{min-height:28px;font-size:13px}.cd .ic{width:46px;height:46px}.big{width:290px;padding:8px 14px 6px}.big.st h2{margin:-8px -14px 0;padding:6px 4px 4px}.big h2{font-size:21px}.big .ic{width:64px;height:64px;margin:3px auto 2px}.big p{line-height:1.33}.big .ty{margin-top:1px}#me{min-height:42px}}
+</style>
+<section id="game" inert>
+  <div id="foes"></div>
+  <div id="bar"></div>
+  <div id="stage"></div>
+  <div id="me"></div>
+  <div id="ctl"></div>
+</section>
+
+<style>
+.over{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:rgba(255,255,255,.94);text-align:center}
+#out .row{display:flex;justify-content:center;gap:10px;width:100%}
+#out .who{flex:0 1 130px;font-size:19px}
+#out .body{height:150px;position:relative}
+#out h2,#end h2{font-weight:400;margin:0;color:var(--red);font-size:30px;line-height:1.3;-webkit-text-stroke:.6px;transform:rotate(-2deg)}
+.x-fall .body .sk{animation:fall 1.1s .45s ease-in forwards}@keyframes fall{20%{transform:translateY(-14px)}to{transform:translateY(120vh) rotate(40deg)}}
+.x-fly .body .sk{animation:fly 1s .45s ease-in forwards}@keyframes fly{to{transform:translate(70vw,-90vh) rotate(900deg)}}
+.x-squash .body .sk{transform-origin:50% 100%;animation:sq .22s .6s ease-in forwards}@keyframes sq{to{transform:scale(1.5,.12)}}
+.x-squash .body::before{content:"";position:absolute;left:20%;right:20%;top:-50vh;height:60px;border-radius:50%;background:var(--ink);animation:rock .5s .3s ease-in forwards}@keyframes rock{to{top:84px}}
+.x-erase .body .sk{animation:er 1.1s .45s steps(7) forwards}@keyframes er{to{clip-path:inset(0 0 100% 0);opacity:.3}}
+.x-erase .body::after{content:"";position:absolute;width:56px;height:30px;left:35%;bottom:0;background:var(--paper);border:3px solid var(--ink);border-radius:5px;animation:rub 1.1s .45s forwards}@keyframes rub{0%{transform:translate(-26px,0)}20%{transform:translate(26px,-30px)}40%{transform:translate(-26px,-55px)}60%{transform:translate(26px,-80px)}80%{transform:translate(-26px,-105px)}100%{transform:translate(20px,-130px);opacity:0}}
+#end{background:var(--paper)}#end h2{font-size:clamp(32px,10vw,48px)}#msg,#ask p,#out h2,#end h2,#end .why,.cd span,.sub{word-break:auto-phrase;text-wrap:balance}
+#end.good h2{color:var(--ink);background:linear-gradient(transparent 55%,var(--mark) 55%)}
+#end .pic{display:flex;justify-content:center;height:150px;width:100%}
+#end .pic div{flex:0 1 130px}
+#end .why{font-size:20px;line-height:1.5}
+#end .btn{width:min(300px,100%);min-height:58px;font-size:22px}
+#pop{z-index:25;background:rgba(255,255,255,.86)}
+#pop .big{text-align:left;width:min(300px,100%)}#pop .big p{font-size:17px}#pop .big .fl{font-size:15px}#pop .big .ic{width:116px;height:116px}
+#pop .txt{text-align:left;width:100%;max-width:400px;padding:16px 18px;font-size:17px;line-height:1.55;max-height:76vh;overflow:auto}
+#pop .txt p+p{margin-top:10px}
+#pop .txt b{font-weight:400;background:var(--mark)}
+</style>
+<section class="over" id="out" hidden></section>
+<section class="over" id="end" hidden></section>
+<section class="over" id="pop" hidden></section>
+</div>
+
+<script>
+/*ENGINE*/
+</script>
+<script>
+{
+// ===== 落書きを描く =====
+// c 円(cx,cy,rx,ry) / l 折れ線 / s なめらかな線。先頭 r=赤 y=蛍光 f=黒塗り w=白塗り
+let seed = 7;
+const jr = () => ((seed = seed * 16807 % 2147483647) / 2147483647 - .5);
+const j = (v, a = 2) => (v + jr() * a).toFixed(1);
+function curve(p, z) {
+  let d = `M${j(p[0][0])} ${j(p[0][1])}`;
+  for (let i = 1; i < p.length - 1; i++) { const m = [(p[i][0] + p[i+1][0]) / 2, (p[i][1] + p[i+1][1]) / 2]; d += `Q${j(p[i][0])} ${j(p[i][1])} ${j(m[0], 1)} ${j(m[1], 1)}`; }
+  const e = p[p.length - 1]; return d + `L${j(e[0], 1)} ${j(e[1], 1)}` + (z ? 'Z' : '');
+}
+function stroke(tok) {
+  const [h, ...n] = tok.trim().split(/[ ,]+/), v = n.map(Number), cls = /^[ryfw]/.test(h) ? h[0] : '', t = h[h.length - 1];
+  let d;
+  if (t === 'c') {
+    const [cx, cy, rx, ry = rx] = v, p = [], s = jr() * 2;
+    for (let i = 0; i <= 15; i++) { const a = s + i / 14 * Math.PI * 2; p.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); }
+    d = curve(p);
+  } else {
+    const p = []; for (let i = 0; i < v.length; i += 2) p.push([v[i], v[i+1]]);
+    if (t === 's') d = curve(p, cls === 'y' || cls === 'f');
+    else d = p.map((q, i) => { if (!i) return `M${j(q[0])} ${j(q[1])}`; const o = p[i-1]; return `Q${j((o[0]+q[0])/2, 4)} ${j((o[1]+q[1])/2, 4)} ${j(q[0])} ${j(q[1])}`; }).join('');
+  }
+  return `<path class="${cls}" d="${d}"/>`;
+}
+const cache = {};
+function sk(src, box = '0 0 100 100') {
+  const k = src + box; if (cache[k]) return cache[k];
+  const t = src.split(';').filter(x => x.trim());
+  return cache[k] = `<svg class="sk" viewBox="${box}" aria-hidden="true"><g class="a">${t.map(stroke).join('')}</g><g class="b">${t.map(stroke).join('')}</g></svg>`;
+}
+const HANDS = {
+  G: 'c 50 52 27 24;l 32 40 32 56;l 44 34 44 54;l 56 34 56 54;l 67 40 67 54;s 26 60 46 66 60 58',
+  C: 's 40 50 28 14 36 10 50 44;s 52 44 66 8 74 12 62 50;c 50 64 24 20;s 32 62 48 70 62 60',
+  P: 's 30 92 28 60 12 44 18 38 32 50;s 32 50 28 16 36 14 42 46;s 42 46 44 8 52 8 53 46;s 53 46 60 12 68 14 64 50;s 64 50 74 26 81 30 72 62 66 92',
+};
+const FW = 'l 50 96 50 60;l 40 60 40 28 60 28 60 60 40 60;l 36 30 50 12 64 30;l 41 40 59 50;';
+const BOX = 'l 18 42 18 88 82 88 82 42 18 42;l 18 42 32 28 94 28 82 42;l 94 28 94 72 82 88;';
+const FIST = 'c 50 66 24 20;s 30 62 48 72 64 62;';
+const ART = {
+  tako: 'c 50 36 27 25;rc 41 34 4;rc 60 34 4;c 50 47 5 4;s 30 55 16 66 24 84 14 90;s 40 60 34 78 42 86 36 95;s 58 60 64 78 56 86 64 95;s 70 55 84 66 76 84 88 90;l 34 14 28 6;l 66 14 72 6',
+  hachi: 's 50 8 30 22 22 44 28 70 50 82 72 70 78 44 70 22 50 8;s 28 34 50 40 73 34;s 23 52 50 60 77 52;fc 50 72 7 6;yc 14 30 8 6;c 14 30 8 6;l 14 24 14 36;yc 88 64 8 6;c 88 64 8 6;l 88 58 88 70;rl 6 20 2 14;rl 94 54 99 48',
+  kumo: 'fs 14 50 8 36 24 26 34 14 52 12 66 14 72 26 90 32 88 50 14 50;rl 52 54 42 70 54 70 44 90;l 22 60 18 76;l 72 60 68 78;l 84 58 81 72;l 32 62 28 82',
+  gomu: 'l 10 62 34 24 92 38 70 78 10 62;l 40 34 24 66;l 58 30 40 72;c 60 48 3;c 74 52 3;rs 58 62 66 58 72 65;s 8 84 20 80 30 86 44 82;l 60 90 66 88',
+  ami: 'c 58 32 27 22;s 34 38 40 70 62 82 78 60 84 36;l 38 48 18 94;l 46 18 70 48;l 62 12 50 50;l 74 18 52 60;l 42 34 80 38',
+  kasa: 's 12 48 20 18 50 10 80 20 90 50;s 12 48 24 40 36 48;s 36 48 50 38 62 48;l 62 48 78 34 90 50;l 50 10 48 76;s 48 76 48 92 34 92 34 82;rl 70 18 84 4;rl 78 24 95 14',
+  dash: 'c 62 18 12;l 56 30 46 58;l 46 58 64 72 56 94;l 46 58 34 74 14 72;l 54 38 74 48 86 38;l 54 38 36 40 28 54;l 4 30 26 30;l 2 46 20 46;l 6 88 22 88',
+  yusei: 'l 22 74 66 20 82 34 38 88 22 74;l 22 74 14 94 38 88;fl 14 94 17 85 24 91 14 94;l 54 36 70 48;rs 46 96 58 88 68 98 82 90',
+  hanabi: FW + 's 72 24 82 18 78 10;s 78 40 90 36 90 26;c 80 60 3', hanabS: 'yc 50 50 46;l 50 98 50 70;l 30 70 30 26 70 26 70 70 30 70;l 24 28 50 4 76 28;l 31 40 69 56;rl 8 20 18 28;rl 92 20 82 28;rl 6 50 18 50;rl 94 50 82 50',
+  taikai: 'rl 50 40 50 10;rl 50 40 74 18;rl 50 40 82 42;rl 50 40 70 64;rl 50 40 50 72;rl 50 40 28 64;rl 50 40 18 42;rl 50 40 26 18;c 50 40 5;c 10 92 6;c 30 92 6;c 50 92 6;c 70 92 6;c 90 92 6',
+  yubi: FIST + 's 38 52 34 14 44 14 46 50;s 52 50 58 14 67 18 60 52', jan: FIST + 'l 38 48 38 62;l 50 46 50 62;l 60 48 60 60;rs 70 24 74 10 88 14 86 26 78 32 78 38;rc 78 46 1.5',
+  box: BOX + 'l 4 50 10 54;l 2 66 10 66;l 4 84 10 80;rs 44 58 46 50 58 52 56 62 50 66 50 72;rc 50 79 1.5',
+  p8: 'c 50 50 36;c 50 50 28;s 50 50 38 42 44 32 54 34 56 42 50 50 38 58 42 70 54 70 60 60 50 50', cHand: 'c 50 22 13;l 50 36 50 66;l 50 44 22 30;l 50 44 78 30;l 50 66 36 92;l 50 66 66 92;s 10 20 18 12 26 20;s 74 20 82 12 90 20;rl 16 80 24 72;rl 84 80 76 72',
+  cClean: 's 4 94 30 60 50 36 70 62 96 94;c 50 14 8;l 50 22 50 36;l 50 26 40 32;l 50 26 62 20;rl 62 20 62 4 78 9 62 14;c 16 84 3;c 28 92 3;c 82 86 3', cFire: 'c 40 52 24 30;c 34 44 3;c 48 44 3;s 40 50 46 60 38 62;s 74 76 66 60 76 46 68 30 78 16;rs 86 80 78 64 90 50 82 36;s 30 72 40 76 48 70',
+  purin: 'yl 24 40 60 40 70 78 14 78 24 40;l 24 40 60 40 70 78 14 78 24 40;fs 24 40 30 50 40 46 50 52 60 40 24 40;s 6 82 42 90 78 82;l 74 12 96 16 90 60 68 56 74 12;rl 78 26 88 28;rl 76 36 88 38;rl 74 46 86 48',
+  yubisa: 's 90 34 64 30 52 34 10 36 8 46 48 48;s 48 48 44 58 54 60;s 54 60 50 70 60 72;s 60 72 60 82 72 80 90 74;l 90 26 90 82;rl 6 20 0 14;rl 4 62 -2 68', nuke: 'c 70 24 10;l 66 34 56 58 72 72 64 92;l 56 58 40 70 26 64;l 64 40 82 50 92 42;c 20 30 7;l 20 38 20 66;l 20 66 12 86;l 20 66 28 86;l 12 50 28 50;rl 88 12 98 6;rl 90 22 99 22',
+  saiban: 'l 20 20 50 8 66 44 36 58 20 20;l 52 30 92 74;l 48 38 86 80;l 10 88 60 88;l 16 78 54 78 54 88;l 16 78 16 88;rl 4 60 14 66;rl 26 60 24 70', matta: 's 30 92 26 60 12 44 18 38 32 50;s 32 50 28 14 36 12 42 46;s 42 46 44 6 52 6 53 46;s 53 46 60 10 68 12 64 50;s 64 50 74 24 81 28 72 62 66 92;rl 88 20 88 50;rc 88 62 2',
+  mizu: 'l 14 26 24 62 58 48 44 14 14 26;s 14 26 30 28 44 14;s 56 44 76 48 78 70;s 50 52 66 60 66 78;rs 62 84 72 92 84 84;c 84 60 3;c 90 78 3;c 56 74 3', omae: 'c 26 22 12;l 26 34 26 66 16 92;l 26 66 38 92;l 26 44 56 40;c 80 46 10;l 80 56 80 76 72 94;l 80 76 90 94;rl 60 24 70 30;rl 78 16 78 28;rl 96 24 88 32',
+  haisha: 'l 48 12 90 20 82 70 40 62 48 12;s 4 88 20 70 34 58 58 48;s 58 48 64 52 54 60 46 62;s 46 66 40 80 22 98;rc 66 40 7', tsuma: 'c 50 44 30;fc 40 38 4;fc 62 38 4;s 34 50 50 70 68 50;s 38 52 50 58 64 52;l 22 82 78 82;c 84 74 9;rs 78 66 84 60 92 66', warai: 'c 50 50 38;s 28 40 36 32 44 40;s 56 40 64 32 72 40;fs 28 54 50 58 74 54 64 78 50 82 36 78 28 54;rl 6 16 14 24;rl 94 16 86 24;rl 50 0 50 8',
+  daidan: 'c 20 30 9;c 50 24 9;c 80 30 9;l 20 40 20 66 12 86;l 20 66 28 86;l 50 34 50 62 42 84;l 50 62 58 84;l 80 40 80 66 72 86;l 80 66 88 86;l 20 48 50 42 80 48;rc 10 10 2;rc 34 8 2;rc 68 8 2;rc 92 12 2', chime: 's 26 70 30 28 50 18 70 28 74 70;l 16 72 84 72;c 50 82 7;c 50 12 5;rs 8 30 2 44 8 58;rs 92 30 98 44 92 58',
+  inseki: 'fc 36 66 24 22;rl 56 48 90 10;rl 48 42 70 8;rl 62 58 96 32;l 6 94 20 90;l 60 94 74 90;l 34 98 44 94', kusham: 'c 34 44 26;l 22 34 30 40;l 30 32 24 42;l 42 32 50 40;l 50 32 42 42;c 38 60 8 7;rl 52 60 90 50;rl 52 64 94 68;rl 50 70 84 88;c 74 44 2;c 82 78 2', clock: 'c 50 56 30;c 28 20 10;c 72 20 10;l 50 56 50 36;l 50 56 64 62;l 30 82 22 94;l 70 82 78 94;rl 6 40 0 34;rl 94 40 100 34;rl 4 60 -4 62;rl 96 60 104 62',
+  abeko: 's 18 42 30 16 64 14 78 36;l 78 36 82 18;l 78 36 60 34;rs 82 60 70 86 36 88 22 66;rl 22 66 18 84;rl 22 66 40 68', michi: 'c 30 24 10;l 30 34 30 60 22 80;l 30 60 38 80;c 72 24 10;l 72 34 72 60 64 80;l 72 60 80 80;rs 30 46 44 56 58 40 72 46;fs 8 92 50 84 94 92 50 98 8 92',
+  tachi: 'yc 50 50 46;rl 10 40 90 40 90 62 10 62 10 40;rl 24 40 14 62;rl 44 40 34 62;rl 64 40 54 62;rl 84 40 74 62;l 24 24 24 92;l 76 24 76 92;l 14 92 34 92;l 66 92 86 92', manten: 'yc 50 50 46;l 22 8 80 12 76 94 18 90 22 8;rl 32 36 32 62;rc 46 48 7 13;rc 64 49 7 13;rs 28 74 50 70 70 76;rs 30 80 50 76 68 82;l 30 20 54 22',
+  sosuu: 'yc 50 50 46;s 14 30 22 18 32 28 14 50 34 50;s 46 24 60 22 52 36 64 42 58 54 46 50;l 90 22 74 22 72 36 86 36 88 50 72 52;l 28 64 50 64 38 92;l 64 66 64 92;l 78 66 78 92', mane: 'yc 50 50 46;s 14 66 20 34 28 34 30 60;s 30 60 38 32 45 36 40 66;c 28 72 14 12;s 60 66 66 34 74 34 76 60;s 76 60 84 32 91 36 86 66;c 74 72 14 12;rl 46 16 58 16;rl 46 24 58 24', ichi: 'yl 50 6 62 38 96 40 69 60 79 94 50 74 21 94 31 60 4 40 38 38 50 6;l 50 6 62 38 96 40 69 60 79 94 50 74 21 94 31 60 4 40 38 38 50 6;c 42 52 2;c 58 52 2;s 42 62 50 68 58 62',
+  fusen: 'yc 50 38 30 34;c 50 38 30 34;l 46 72 54 72 50 66;s 50 72 42 82 56 88 48 99;s 34 28 38 18 46 14;rl 86 14 94 8;rl 90 36 99 36;rl 14 14 6 8;rl 10 36 1 36', kakina: 'yc 50 50 46;l 20 14 68 14 82 28 82 90 20 90 20 14;l 68 14 68 28 82 28;rl 30 40 72 40;rl 32 38 70 46;l 30 58 70 58;l 30 72 56 72', sekiga: 'yc 50 50 46;l 10 44 40 44 40 74;l 10 44 10 78;l 40 74 10 74;l 60 44 90 44 90 74;l 60 44 60 78;l 90 74 60 74;rs 24 34 50 10 76 34;rl 76 34 78 20;rl 76 34 62 30',
+  mouik: 'yc 50 50 46;s 74 30 50 14 24 30 18 54 34 80 62 82 80 62;l 74 30 76 12;l 74 30 56 32;rs 42 42 50 36 58 42 42 62 60 62', nebuso: 'yc 50 50 46;c 46 58 30;s 26 52 34 58 40 52;s 52 52 60 58 66 52;s 28 62 34 66 40 62;s 52 62 58 66 66 62;c 46 74 5 4;l 72 10 86 10 72 24 88 24;l 84 34 94 34 84 44 96 44', urikir: 'yc 50 50 46;l 14 22 86 16 88 62 16 68 14 22;rl 26 34 38 32;rl 32 26 32 52;rl 24 52 42 50;rl 50 30 78 28;rl 50 40 78 38;rl 52 52 78 48;l 32 68 28 94;l 70 64 74 92', suberi: 'yc 50 50 46;c 26 40 10;l 34 46 58 66 92 70;l 58 66 80 54;l 40 52 20 64;l 44 54 58 38;l 4 84 96 84;rl 4 60 14 62;rl 2 72 16 74;rl 64 76 98 78',
+};
+for (const [k, v] of Object.entries({yubiE:'yubi',yubiO:'yubi',janG:'jan',janC:'jan',janP:'jan',boxH:'box',boxN:'box',boxE:'box'})) ART[k] = ART[v];
+const FACE = {
+  me: 'wc 50 46 32;c 50 46 32;fc 39 42 2.6 4;fc 61 42 2.6 4;s 40 58 50 65 60 58;s 40 16 46 4 54 12;s 50 14 60 2 64 14',
+  seka: 'wc 50 46 32;c 50 46 32;rl 28 28 44 36;rl 72 28 56 36;fc 40 43 2.6 3;fc 60 43 2.6 3;l 38 60 44 56 50 61 56 56 62 60;l 86 18 94 10;l 90 28 99 24',
+  shin: 'wc 50 46 32;c 50 46 32;c 38 44 10 9;c 62 44 10 9;l 48 44 52 44;fc 38 44 2.4;fc 62 44 2.4;l 44 63 56 63;s 78 20 84 30 78 34 74 28 78 20',
+  nechi: 'wc 50 46 32;c 50 46 32;l 28 36 46 38;l 54 38 72 36;fc 42 43 3 2.4;fc 66 43 3 2.4;s 38 62 50 56 64 60;l 26 20 32 4;l 38 16 42 0;l 50 14 52 -2;l 62 16 64 2;l 73 22 78 8',
+  fura: 'wc 50 46 32;c 50 46 32;s 32 42 38 36 42 42 38 46 35 42;c 62 42 5;s 36 58 44 66 50 58 56 66 64 58;s 50 14 50 2 62 0 60 8 54 8',
+};
+const TRUNK = ';l 50 78 50 112;l 50 112 34 142;l 50 112 66 142;l 50 90 28 100;l 50 90 74 82';
+const fk = p => p.me ? 'me' : p.ai;
+const face = p => sk(FACE[fk(p)], '10 -4 80 86');
+const body = p => sk(FACE[fk(p)] + TRUNK, '5 -6 92 154');
+
+// ===== 画面 =====
+const $ = id => document.getElementById(id);
+let G, ui, tally = {n: 0, w: 0}, sel = null;
+const ic = k => `<div class="ic">${sk(ART[k])}</div>`;
+// sec: 0=伏せカードも普通に / 1=条件は塗りつぶし / 2=条件も見せる
+const SCRIB = 'l 0 8 40 3 80 9 120 3 160 9 200 4 236 9;l 2 14 50 9 100 15 150 9 236 14';
+const big = (k, sec = 2, slap, id = 0) => { const d = D[k], hid = d.s && sec !== 2;
+  return `<div class="big pen ${d.st ? 'st' : ''} ${THREAT.includes(k) ? 'thr' : ''} ${slap ? 'slap' : ''}"><h2>${d.n}</h2>${ic(k)}<p>${d.x}${d.s ? hid ? `<span class="hid" role="img" aria-label="条件は塗りつぶされている">${sk(SCRIB, '0 0 236 18')}</span>` : `<br><span class="sec">${d.s}</span>` : ''}</p>${hid ? '' : `<p class="fl">${d.f[id % d.f.length]}</p>`}<div class="ty">${d.t}${d.st && d.t !== '星' ? '・星' : ''}</div></div>`; };
+const tape = (t, w) => `<p class="tape ${w ? 'warn' : ''}">${t}</p>`;
+const held = () => $('stage').querySelector('.big')?.outerHTML.replace('slap', '');
+const mini = (p) => p.front.map(c => `<button class="pen ${THREAT.includes(c.k) ? 'th' : D[c.k].st ? 'st' : ''}" data-k="${c.k}" data-i="${c.id}" aria-label="${D[c.k].n}">${sk(ART[c.k])}</button>`).join('');
+const pt = p => { const n = G.pts(p); return n ? `<div class="pt">${n}点</div>` : ''; };
+
+function draw() {
+  $('foes').innerHTML = G.P.slice(1).map(p => `<div class="foe ${p.alive ? '' : 'dead'} ${G.cur === p && p.alive ? 'now' : ''}">${pt(p)}${p.alive ? `<div class="bk pen" aria-label="手札${p.hand.length}枚">${p.hand.length}</div>` : ''}<div class="face">${face(p)}</div><div class="nm"><b>${p.name}</b><i>${PERSONA[p.ai].d}</i></div><div class="fr">${mini(p)}</div></div>`).join('');
+  $('bar').innerHTML = [...G.clocks.map(c => [`clock`, `目覚まし あと${c.left}`]), G.abe && ['abeko', 'あべこべ中'], G.sold && ['urikir', '売り切れ'], G.goal === 100 && ['manten', '100点必要']].filter(Boolean).map(([k, t]) => `<button class="tag" data-k="${k}">${t}</button>`).join('') + `<span id="deck">山札 ${G.deck.length}枚</span>`;
+  const m = G.P[0];
+  $('me').className = G.cur === m && m.alive ? 'now' : '';
+  $('me').innerHTML = `<div class="nm"><b>あなた</b></div>${pt(m)}<div class="fr">${mini(m)}</div>`;
+  if (!$('ask')) hand();
+}
+function hand() {
+  const m = G.P[0];
+  if (!m.alive) {
+    $('ctl').innerHTML = `<div id="ask"><p>あなたは負けました<small>残りは早送りで見られます</small></p><div class="act"><button class="btn pen main" data-next>次の1戦へ</button></div></div>`;
+    return;
+  }
+  const can = !!ui.pickCard, x = $('hand')?.scrollLeft || 0;
+  if (!m.hand.includes(sel)) sel = null;
+  $('ctl').innerHTML = `<div id="hand" class="${m.hand.length > 3 ? 'many' : ''}">${m.hand.map(c => `<button class="cd pen ${D[c.k].st ? 'st' : ''} ${c === sel ? 'on' : ''}" data-id="${c.id}"><span>${D[c.k].n}</span>${ic(c.k)}<i class="ln"></i></button>`).join('')}</div><div class="act"><button class="btn pen ${can && sel ? 'main' : ''}" data-play ${can && sel ? '' : 'disabled'}>${can ? sel ? `「${D[sel.k].n}」を出す` : '出すカードを選ぶ' : `${G.cur && !G.cur.me ? G.cur.name + 'の番' : '…'}`}</button></div>`;
+  $('hand').scrollLeft = x;
+}
+const stage = h => { $('stage').innerHTML = h; };
+const msg = (t, w) => `<p id="msg" class="${w ? 'warn' : ''}">${t}</p>`;
+
+class UI {
+  constructor() { this.dead = false; this.skip = null; }
+  // タップで先に進める。自分が負けたあとは早送り
+  wait(ms) {
+    if (G && !G.P[0].alive) ms *= .4;
+    return new Promise((ok, no) => { const end = () => { clearTimeout(t); this.skip = null; this.dead ? no('stop') : ok(); }; const t = setTimeout(end, ms); this.skip = end; });
+  }
+  stop() { this.dead = true; this.skip?.(); this.pickCard = null; }
+  async on(ev, d, g) {
+    if (this.dead) throw 'stop';
+    draw();
+    const {p, c} = d;
+    if (ev === 'start') { stage(msg('手札は2枚。さあ、始まった')); await this.wait(900); }
+    if (ev === 'turn') { stage(msg(p.me ? 'あなたの番' : `${p.name}の番`)); await this.wait(p.me ? 500 : 550); }
+    if (ev === 'draw' && p.me) { sel = null; $('hand')?.scrollTo({left: 999, behavior: 'smooth'}); }
+    if (ev === 'play') { sel = null; stage(tape(`${p.name}が出した`) + big(c.k, p.me ? 2 : 1, 1, c.id)); await this.wait(p.me ? 900 : 3000); }
+    if (ev === 'put') {
+      if (p && !p.me && !G.cur.me) { stage(held() ? tape(`${p.name}の前に「${D[c.k].n}」`) + held() : msg(`${p.name}の前に「${D[c.k].n}」`)); await this.wait(900); }
+      else if (p?.me && THREAT.includes(c.k)) { stage(tape(`あなたの前に来た！`, 1) + big(c.k, 2, 0, c.id)); await this.wait(1500); }
+      else await this.wait(500);
+    }
+    if (ev === 'note') { stage(held() ? tape(d.t) + held() : msg(d.t)); await this.wait(1400); }
+    if (ev === 'reveal') {
+      const row = b => `<div class="rev">${d.r.map(x => `<div class="pen ${b && x.bad ? 'bad' : ''}"><small>${x.p.name}</small>${x.l}</div>`).join('')}</div>`;
+      stage(msg(`「${D[c.k].n}」`) + row(0)); await this.wait(1100);
+      stage(row(1) + msg(d.verdict, 1) + (D[c.k].s ? `<p class="after">${D[c.k].f[0]}</p>` : '')); await this.wait(2600);
+    }
+    if (ev === 'cut') { stage(tape(`${p.name}が割り込んだ！`, 1) + big(d.k, 2, 1)); await this.wait(1700); }
+    if (ev === 'saved') { stage(tape(`${p.name}は助かった`) + big('kakina', 2, 1)); await this.wait(1700); }
+    if (ev === 'out') {
+      const o = $('out'); o.className = 'over x-' + d.a; o.hidden = false;
+      o.innerHTML = `<div class="row">${d.ps.map(q => `<div class="who"><div class="body">${body(q)}</div>${q.name}</div>`).join('')}</div><h2>${d.why}</h2>`;
+      try { await this.wait(d.ps.some(q => q.me) ? 2800 : 2300); } finally { o.hidden = true; }
+    }
+    if (ev === 'end') this.end(g);
+  }
+  choose(p) {
+    const th = p.front.filter(c => THREAT.includes(c.k));
+    const help = th.length ? msg(`「${D[th[0].k].n}」を今すぐ何とかしないと負け`, 1) : msg('1枚選んで出す');
+    this.danger = th.length ? tape(`「${D[th[0].k].n}」が来ている！`, 1) : '';
+    return new Promise((ok, no) => {
+      this.pickCard = c => { this.pickCard = null; ok(c); };
+      this.help = help; sel = null; stage(help); draw();
+      const chk = () => this.dead ? no('stop') : this.pickCard && setTimeout(chk, 300); chk();
+    });
+  }
+  ask(q) {
+    return new Promise((ok, no) => {
+      if (q.card) stage(tape(q.by.me ? 'あなたのカード' : `${q.by.name}のカード`) + big(q.card.k, q.by.me ? 2 : 1, 0, q.card.id));
+      const cut = q.kind === 'cut', ms = 7000;
+      const pic = o => q.kind === 'target' ? `<div class="face">${face(G.P[o.v])}</div>` : q.kind === 'jan' ? `<div class="ic">${sk(HANDS[o.v])}</div>` : '';
+      $('ctl').innerHTML = `<div id="ask"><p>${q.title}${q.note ? `<small>${q.note}</small>` : ''}</p>${cut ? `<div class="time"><i style="animation-duration:${ms}ms"></i></div>` : ''}<div class="ops">${q.opts.map((o, i) => `<button class="btn pen ${cut && o.v ? 'main' : ''}" data-o="${i}">${pic(o)}${o.l}</button>`).join('')}</div></div>`;
+      let done = false;
+      const fin = v => { if (done) return; done = true; clearTimeout(t); this.answer = null; $('ctl').innerHTML = ''; this.dead ? no('stop') : ok(v); };
+      const t = cut ? setTimeout(() => fin(0), ms) : 0;
+      this.answer = i => fin(q.opts[i].v);
+    });
+  }
+  end(g) {
+    const m = g.P[0], w = g.winners, good = w.includes(m); tally.n++; tally.w += good;
+    const e = $('end'); e.className = 'over ' + (good ? 'good' : ''); e.hidden = false;
+    e.innerHTML = `<h2>${good ? (w.length > 1 ? '一緒に勝ち！' : 'あなたの勝ち！') : w.length ? `${w.map(p => p.name).join('と')}の勝ち` : '全員負け'}</h2><div class="pic">${(w.length ? w : g.P).map(p => `<div>${body(p)}</div>`).join('')}</div><p class="why">${g.why}<br>${tally.n}戦して${tally.w}勝</p><button class="btn pen main" data-next>もう1戦</button>`;
+  }
+}
+
+function play() {
+  ui?.stop(); ui = new UI(); sel = null;
+  $('title').hidden = true; $('end').hidden = true; $('out').hidden = true; $('ctl').innerHTML = ''; $('game').inert = false;
+  G = new Game({ui}); window.__G = G; window.__big = big;
+  G.run().catch(e => { if (e !== 'stop') { console.error(e); stage(msg('カードが絡まって動かなくなった。次の1戦へ進んでください', 1)); $('ctl').innerHTML = '<div id="ask"><div class="act"><button class="btn pen main" data-next>次の1戦へ</button></div></div>'; } });
+}
+const pop = h => { $('pop').innerHTML = h + '<button class="btn pen main">閉じる</button>'; $('pop').hidden = false; };
+const HOW = `<div class="txt pen"><p>自分の番に<b>1枚引いて、1枚出す</b>。カードに書いてあることが、そのまま起きます。</p><p>最後の1人になるか、カードの効果で勝てば勝ち。<b>15点</b>ためても勝ちです。</p><p>赤い枠のカードが前に来たら、<b>自分の番の終わりまでに</b>対策カードで追い払わないと負けます。</p><p>黄色い縁のカードは星つき。だいたいひどいことが起きます。</p><p>前に置いてあるカードは、タップで説明が見られます。演出もタップで先に進みます。</p></div>`;
+
+$('start').onclick = play;
+$('how').onclick = () => pop(HOW);
+$('app').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!$('pop').hidden) { if (b || e.target.id === 'pop') $('pop').hidden = true; return; }
+  if (!b) { if (e.target.closest('#stage,#out,#foes,#me')) ui?.skip?.(); return; }
+  const s = b.dataset;
+  if (s.next !== undefined) return play();
+  if (s.k) return pop(big(s.k, 2, 0, +s.i || 0));
+  if (s.o !== undefined) return ui.answer?.(+s.o);
+  if (s.id) { sel = G.P[0].hand.find(c => c.id === +s.id); hand(); if (ui.pickCard) stage(ui.danger + big(sel.k, 2, 0, sel.id)); else pop(big(sel.k, 2, 0, sel.id)); return; }
+  if (s.play !== undefined && ui.pickCard && sel) { const c = sel; ui.pickCard(c); }
+});
+$('hero').innerHTML = sk(FACE.nechi + TRUNK + ';fc 92 24 15 14;rl 102 12 128 -14;rl 94 8 108 -18;rl 108 22 134 6;l -38 60 -14 54 -8 92 -32 98 -38 60;l -30 70 -18 68;rs -28 82 -22 76 -16 84;s -14 72 4 70 26 98;l -44 146 134 146;fs 112 146 118 140 130 140 136 146 112 146', '-48 -20 186 172');
+}
+</script>
+</body>
+</html>
