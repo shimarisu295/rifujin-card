@@ -898,7 +898,7 @@ $('app').addEventListener('click', e => {
 $('hero').innerHTML = sk(FACE.nechi + TRUNK + ';fc 92 24 15 14;rl 102 12 128 -14;rl 94 8 108 -18;rl 108 22 134 6;l -38 60 -14 54 -8 92 -32 98 -38 60;l -30 70 -18 68;rs -28 82 -22 76 -16 84;s -14 72 4 70 26 98;l -44 146 134 146;fs 112 146 118 140 130 140 136 146 112 146', '-48 -20 186 172');
 // ===== 友達と遊ぶ部屋 =====
 // 部屋を作ったスマホが進行役。やりとりは公開の中継サーバーを通るので、部屋のリンクに入っている鍵で暗号化する。
-const RELAY = window.__RELAY || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const RELAY = window.__RELAY || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt'];
 const AZ = 'abcdefghijkmnpqrstuvwxyz23456789';
 const rid = n => [...crypto.getRandomValues(new Uint8Array(n))].map(x => AZ[x % 32]).join('');
 const store = {get: k => { try { return localStorage.getItem('rifujin-' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('rifujin-' + k, v); } catch {} }};
@@ -911,15 +911,18 @@ class Net {
     const h = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s + this.code)));
     this.key = await crypto.subtle.importKey('raw', await h('key:'), 'AES-GCM', false, ['encrypt', 'decrypt']);
     this.base = 'rifujin/' + [...(await h('topic:')).slice(0, 12)].map(b => b.toString(16).padStart(2, '0')).join('') + '/';
-    for (const i of ix === undefined ? RELAY.keys() : [ix]) if (await this.dial(i, ix === undefined)) return i;
-    throw new Error('中継サーバーにつながりません');
+    // 部屋を作るときは全部に同時に声をかけ、最初につながった所を使う。参加者はリンクに書いてある所へ行く
+    const cs = [], tries = (ix === undefined ? [...RELAY.keys()] : [ix]).map(i => this.dial(i, cs));
+    let t; const late = new Promise((_, no) => t = setTimeout(() => no(new Error('中継サーバーにつながりません')), 15000));
+    try { const [i, c] = await Promise.race([...tries, late]); this.c = c; for (const x of cs) if (x !== c) x.end(true); this.onlink(true); return i; }
+    catch (e) { for (const x of cs) x.end(true); throw e; }
+    finally { clearTimeout(t); }
   }
-  dial(i, first) {
+  dial(i, cs) {
     return new Promise(ok => {
-      const c = this.c = mqtt.connect(RELAY[i], {clientId: 'rfj' + rid(12), keepalive: 20, reconnectPeriod: 1500, connectTimeout: 8000, clean: true});
-      const t = first ? setTimeout(() => { c.end(true); ok(false); }, 8000) : 0;
-      c.on('connect', () => c.subscribe(this.base + this.me, {qos: 1}, () => { clearTimeout(t); this.onlink(true); ok(true); }));
-      c.on('close', () => this.onlink(false)); c.on('error', () => {});
+      const c = mqtt.connect(RELAY[i], {clientId: 'rfj' + rid(12), keepalive: 20, reconnectPeriod: 1500, connectTimeout: 12000, clean: true}); cs.push(c);
+      c.on('connect', () => c.subscribe(this.base + this.me, {qos: 1}, e => { if (e) return; ok([i, c]); if (this.c === c) this.onlink(true); }));
+      c.on('close', () => { if (this.c === c) this.onlink(false); }); c.on('error', () => {});
       c.on('message', (_, buf) => { this.inq = this.inq.then(async () => {
         const b = new Uint8Array(buf); let m;
         try { m = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: b.slice(0, 12)}, this.key, b.slice(12)))); } catch { return; }
@@ -936,7 +939,7 @@ class Net {
     }).catch(() => {});
   }
   wake() { if (this.c && !this.c.connected) this.c.reconnect(); }
-  close() { this.c?.end(true); this.c = null; }
+  close() { const c = this.c; this.c = null; c?.end(true); }
 }
 
 const Room = {
@@ -962,7 +965,7 @@ const Room = {
     store.set('name', n); this.me = n; S.tally = {n: 0, w: 0};
     this.screen('<h2>つないでいます</h2><p>数秒かかることがあります。</p><button class="how" data-leave>やめる</button>');
     try { mode === 'make' ? await this.make() : await this.join(); }
-    catch (e) { console.error(e); this.net?.close(); this.screen(`<h2>つながりませんでした</h2><p>電波を確かめて、もう一度試してください。</p><button class="btn pen main" data-go-retry>やり直す</button><button class="how" data-leave>やめる</button>`); $('room').querySelector('[data-go-retry]').onclick = () => this.name(mode); return; }
+    catch (e) { console.warn(e); if (!this.role) return; this.end(); this.screen(`<h2>つながりませんでした</h2><p>学校や会社のWi-Fiでは、通信が止められていることがあります。Wi-Fiを切って、スマホの回線で試してください。</p><button class="btn pen main" data-go-retry>やり直す</button><button class="how" data-leave>やめる</button>`); $('room').querySelector('[data-go-retry]').onclick = () => this.name(mode); return; }
     navigator.wakeLock?.request('screen').then(l => this.lock = l, () => {});
   },
   every(ms, f) { this.timers.push(setInterval(f, ms)); },
@@ -973,7 +976,7 @@ const Room = {
     this.role = 'host'; this.code = rid(14); this.playing = false; this.cpu = 1;
     this.list = [{pid: 'host', name: this.me, face: 'me', host: true, seen: Infinity}];
     this.net = new Net(this.code, 'host', m => this.fromGuest(m), ok => { this.linked = ok; this.draw(); });
-    this.ix = await this.net.open();
+    const ix = await this.net.open(); if (!this.role) return; this.ix = ix;
     history.replaceState(null, '', location.pathname + location.search);
     let was = ''; this.every(4000, () => { for (const m of this.list) if (!m.host) this.net.send(m.pid, {t: 'hb'}); const s = this.on.map(m => m.pid).join(); if (s !== was) { was = s; this.tell(); if (this.playing) S.draw(); } });
     this.lobby();
@@ -1017,8 +1020,8 @@ const Room = {
     this.role = 'guest'; const hash = location.hash.slice(1); this.code = hash.slice(0, 14); this.ix = +hash.slice(14) || 0; this.playing = false; this.shown = null;
     const hello = () => this.net.send('host', {t: 'join', pid: this.pid, name: this.me});
     this.net = new Net(this.code, this.pid, m => this.fromHost(m, hello), ok => { this.linked = ok; if (ok) hello(); this.note(); });
-    let late; await Promise.race([this.net.open(this.ix), new Promise((_, no) => late = setTimeout(() => no(new Error('時間切れ')), 15000))]); clearTimeout(late);
-    this.seen = Date.now();
+    await this.net.open(this.ix);
+    if (!this.role) return; this.seen = Date.now();
     this.every(4000, () => { this.net.send('host', {t: this.shown ? 'hb' : 'join', pid: this.pid, name: this.me}); this.note(); });
     if (!this.shown) this.screen('<h2>部屋を探しています</h2><p>部屋の主のスマホで、部屋の画面が開いているか確かめてください。</p><button class="how" data-leave>やめる</button>');
   },
@@ -1036,7 +1039,7 @@ const Room = {
     if (m.v && !this.playing) { this.playing = true; open(); S.reset(false, a => this.net.send('host', {...a, pid: this.pid})); }
     if (m.v || S.V) S.recv(m);
   },
-  note() { const bad = this.role === 'host' ? !this.linked : this.role === 'guest' && this.shown && (!this.linked || Date.now() - this.seen > 14000); $('lost').hidden = !bad; $('lost').textContent = this.role === 'guest' && this.linked ? '部屋の主と通信できません。待っています' : 'つなぎ直しています'; },
+  note() { const bad = this.role === 'host' ? this.timers.length && !this.linked : this.role === 'guest' && this.shown && (!this.linked || Date.now() - this.seen > 14000); $('lost').hidden = !bad; $('lost').textContent = this.role === 'guest' && this.linked ? '部屋の主と通信できません。待っています' : 'つなぎ直しています'; },
   draw() {
     this.note(); if (this.playing || !this.shown || !this.role) return;
     const h = this.role === 'host', l = this.shown, tot = l.length + this.cpu;
