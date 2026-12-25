@@ -204,8 +204,8 @@ const D = {
   kasa:   {n:'折れた傘', t:'対策', vs:['hachi','kumo'], x:'自分の前の「ハチの巣」か「真っ黒な雲」を、骨の折れた傘で誰かの前へ押し返す。なければ、傘を回して2枚引く。', f:['まだ使える。そう言い続けて3年目。']},
   dash:   {n:'全力で帰る', t:'対策', vs:['kumo','gomu'], x:'自分の前の「真っ黒な雲」か「巨大消しゴム」を誰かになすりつけ、全力で帰る。なければ、忘れ物を取りに戻って2枚引く。', f:['家までは速い。学校までは遅い。']},
   yusei:  {n:'油性ペン', t:'対策', vs:['gomu','tako'], x:'自分の前の「巨大消しゴム」か「大ダコ」に落書きし、怒らせて誰かの前へ行かせる。いなければ、手に書いて2枚引く。', f:['水性だと思って机に書いた人の話をしよう。']},
-  hanabi: {n:'しけった花火', t:'花火', c:5, fire:1, x:'自分の前に置く。湿っているので安全。ただし場に花火が4つそろうと、なぜか火がついて全員負け。', f:['去年の夏の残り。おととしの夏の残りかもしれない。','「たぶん大丈夫」は、大丈夫だったためしがない。','乾かそうとした人がいた。もういない。','バケツの水は用意した。飲んでしまった。','しけっているのは花火か、それともこの空気か。']},
-  taikai: {n:'花火大会', t:'花火', x:'会場はここ。全員、手札の花火を白状して自分の前に出す。場に4つ以上そろえば、出した人だけが特等席で勝ち。', f:['場所取りは朝の5時から。ひとりで。']},
+  hanabi: {n:'しけった花火', t:'花火', c:5, fire:1, x:'自分の前に置く。湿っているので安全。ただし場に花火が3つそろうと、なぜか火がついて全員負け。', f:['去年の夏の残り。おととしの夏の残りかもしれない。','「たぶん大丈夫」は、大丈夫だったためしがない。','乾かそうとした人がいた。もういない。','バケツの水は用意した。飲んでしまった。','しけっているのは花火か、それともこの空気か。']},
+  taikai: {n:'花火大会', t:'花火', x:'会場はここ。全員、手札の花火を白状して自分の前に出す。場に3つ以上そろえば、出した人だけが特等席で勝ち。', f:['場所取りは朝の5時から。ひとりで。']},
   yubiE:  {n:'せーので指', t:'後出し', x:'「せーの」で全員が指を1〜5本出す。出してから、ひどいことを発表する。', f:['割り切れる人生なんて、つまらない。'], s:'偶数を出した人は負け。'},
   yubiO:  {n:'せーので指', t:'後出し', x:'「せーの」で全員が指を1〜5本出す。出してから、ひどいことを発表する。', f:['1本余った指の気持ちを考えたことはあるか。'], s:'奇数を出した人は負け。'},
   janG:   {n:'じゃんけん？', t:'後出し', x:'全員でじゃんけんをする。誰に勝ったかは関係ない。関係あるのは、このあとの一文だけ。', f:['最初はグー。最後もグー。'], s:'グーを出した人は負け。'},
@@ -217,7 +217,7 @@ const D = {
   p8:     {n:'おこづかい', t:'点数', c:3, pt:8, x:'自分の前に置いて8点。15点たまれば勝ち。何の点かは、誰も説明できない。', f:['おばあちゃんは、いつも多めにくれる。','使い道を聞かれたら「文房具」と答えること。','あと7点あれば人生が変わる。たぶん。']},
   cHand:  {n:'身軽な人', t:'点数', pt:5, x:'荷物は少ないほどいい。出したあと、手札が自分だけ一番少なければ勝ち。違ったら、自分の前に置いて5点で我慢する。', f:['教科書は全部、学校に置いてある。']},
   cClean: {n:'高みの見物', t:'点数', pt:5, x:'ほかの全員の前に何か置いてあれば、散らかった机を眺めながら勝ち。違ったら、自分の前に置いて5点。', f:['片づけない人を見ると、少し安心する。']},
-  cFire:  {n:'火薬のにおい', t:'点数', pt:5, x:'場に花火がちょうど3つあれば、深呼吸して勝ち。多くても少なくてもだめ。だめなら自分の前に置いて5点。', f:['いいにおいだと思った時点で、もう手遅れ。']},
+  cFire:  {n:'火薬のにおい', t:'点数', pt:5, x:'場に花火がちょうど2つあれば、深呼吸して勝ち。多くても少なくてもだめ。だめなら自分の前に置いて5点。', f:['いいにおいだと思った時点で、もう手遅れ。']},
   purin:  {n:'プリンか反省文か', t:'読み合い', x:'自分以外が「プリン」か「反省文」を選ぶ。反省文が過半数なら自分が負け。プリンが過半数なら反省文の人が負け。同数なら自分の勝ち。', f:['「反省文を選ぶ人なんていない」と先生は言った。']},
   yubisa: {n:'犯人はこいつ', t:'読み合い', x:'全員同時に、犯人だと思う人を1人指名する。一番多く指名された人が負け。同数なら、事件はなかったことになる。', f:['何の犯人かは、まだ決まっていない。']},
   nuke:   {n:'抜けがけ', t:'読み合い', x:'全員、「走る」か「止まる」を選ぶ。1人だけ走れば、まんまと勝ち。2人以上走ったら、走った全員が廊下で怒られて負け。', f:['給食がカレーの日の廊下は、戦場になる。']},
@@ -228,17 +228,17 @@ const D = {
   haisha: {n:'こっそり拝借', t:'その他', x:'誰かの手札を1枚抜き取り、その場ですぐ出す。中身は出すまでわからない。返す予定もない。', f:['「借りるだけ」と言った。いつまでとは言っていない。']},
   tsuma:  {n:'つまみ食い', t:'その他', x:'自分の前に置く。自分の番が来るたびに、ほかの人の点数カードを1枚つまんで自分のものにする。', f:['味見です。これも味見。最後のも味見。']},
   warai:  {n:'高笑い', t:'その他', x:'自分の前に置く。ほかの人が負けるたびに高らかに笑い、1枚引く。性格が悪いほど手札が増える。', f:['笑いすぎて、何がおかしかったのか忘れた。']},
-  daidan: {n:'大団円', t:'その他', x:'残っている全員が勝ち。拍手。戦う理由は、最初からなかった。', f:['負けた人にも拍手を。聞こえていればだけど。']},
+  daidan: {n:'大団円', t:'その他', x:'残り2人なら、手を取り合って2人とも勝ち。3人以上いるときは、拍手だけして何も起きない。', f:['負けた人にも拍手を。聞こえていればだけど。']},
   chime:  {n:'終業のチャイム', t:'時限', x:'自分の前に置く。次の自分の番が終わるとチャイムが鳴り、全員負け。自分も負け。なぜ出した。', f:['先生の話は、鳴ってからが長い。'], a:'fall'},
   inseki: {n:'隕石', t:'即死', x:'残っている誰か1人に隕石が落ちて、その人は負け。狙いは一切つけられない。自分かもしれない。', f:['確率は低いと、昨日のニュースで言っていた。'], die:'隕石が落ちてきた', a:'squash'},
   kusham: {n:'くしゃみ', t:'即死', x:'出した人が負け。本当に。書き間違いではない。', f:['「誰かがうわさしてるね」が最後の言葉だった。'], die:'自分のくしゃみで飛んでいった', a:'fly'},
   clock:  {n:'目覚まし時計', t:'時限', x:'3ターン後に鳴る。そのとき番だった人は、布団から出られずに負け。', f:['あと5分。そう言って、もう1時間たった。'], die:'目覚ましが鳴ったのに起きなかった', a:'squash'},
-  abeko:  {n:'あべこべ', t:'時限', x:'世界がひっくり返る。次に負けるはずだった人は、負けずに勝つ。', f:['く書に逆、はとこな事大。']},
+  abeko:  {n:'あべこべ', t:'時限', x:'世界がひっくり返る。次に負けるはずだった人は助かり、関係ない誰か1人が代わりに負ける。', f:['く書に逆、はとこな事大。']},
   michi:  {n:'道連れ', t:'時限', x:'自分の前に置き、左隣とそっと手をつなぐ。自分が負けるとき、左隣も一緒に負ける。', f:['トイレにも一緒に行く仲だった。今日までは。'], a:'fall'},
   // 星つき
   tachi:  {n:'立入禁止', t:'星', st:1, x:'自分の前に置く。もう誰も、自分の前にカードを置けない。タコも雲も、柵の前で帰っていく。', f:['この先、関係者以外立入禁止。関係者もいない。']},
   manten: {n:'満点の答案', t:'星', st:1, pt:90, x:'自分の前に置いて90点。ただし先生が合格点を上げたので、これがある間は100点ないと勝てない。', f:['名前を書き忘れていなければ、の話。']},
-  hanabS: {n:'業務用の花火', t:'花火', st:1, fire:1, x:'自分の前に置く。でかい。場に花火が4つそろうと、なぜか火がついて全員負け。', f:['取扱説明書は、最初のページで燃えた。']},
+  hanabS: {n:'業務用の花火', t:'花火', st:1, fire:1, x:'自分の前に置く。でかい。場に花火が3つそろうと、なぜか火がついて全員負け。', f:['取扱説明書は、最初のページで燃えた。']},
   sosuu:  {n:'素数の日', t:'星', st:1, x:'全員が指を1〜5本出す。数学の先生がうなずけば、出した人の勝ち。', f:['1は素数ではない。1はそれをまだ気にしている。'], s:'合計が素数なら、出した人の勝ち。'},
   mane:   {n:'まねっこじゃんけん', t:'星', st:1, x:'全員でじゃんけんをする。勝ち負けの話はしていない。空気の話をしている。', f:['「まねしないで」と同時に言った。'], s:'出した人と違う手の人は負け。'},
   ichi:   {n:'一番星', t:'星', st:1, pt:5, x:'ほかの誰も星つきを持っていなければ、夜空をひとり占めして勝ち。誰か持っていたら、自分の前に置いて5点。', f:['あれは星じゃなくて飛行機だよ、と言う人がいる。']},
@@ -309,7 +309,15 @@ class Game {
       if (t.ai) t.grudge = p.i;
       ps = [t]; why = `${p.name}に「お前のせい」と言われた`; break;
     }
-    if (this.abe) { this.trash.push(this.abe); this.abe = null; return this.win(ps, 'あべこべで、負けが勝ちになった'); }
+    if (this.abe) {
+      this.trash.push(this.abe); this.abe = null;
+      const rest = this.live.filter(q => !ps.includes(q)); // 全員が負けるときは代わりがいないので、そのまま全員負け
+      if (rest.length) {
+        const t = this.pick(rest), who = ps.map(q => q.name).join('と');
+        await this.emit('note', {t: `世界があべこべに。${who}の代わりに${t.name}が負ける`});
+        ps = [t]; why = `あべこべで、${who}の代わりに負けた`; a = 'fall';
+      }
+    }
     const out = [];
     for (const p of ps) {
       if (this.take(p, 'kakina')) { this.draw(p, 2); await this.emit('saved', {p, why}); }
@@ -436,7 +444,7 @@ class Game {
     }
     if (d.fire) {
       await this.mine(p, c);
-      if (this.fires() >= 4) { this.clearFire(); await this.lose(this.live, '花火が4つそろって、全部に火がついた', 'fly'); }
+      if (this.fires() >= 3) { this.clearFire(); await this.lose(this.live, '花火が3つそろって、全部に火がついた', 'fly'); }
       return;
     }
     switch (k) {
@@ -445,7 +453,7 @@ class Game {
         for (const q of all) for (const x of q.hand.filter(x => D[x.k].fire)) { q.hand.splice(q.hand.indexOf(x), 1); q.front.push(x); n++; }
         const f = this.fires();
         await this.emit('note', {t: `手札から${n}つ出て、場の花火は${f}つ`});
-        if (f >= 4) { this.clearFire(); await this.doWin([p], '花火大会が大成功した'); }
+        if (f >= 3) { this.clearFire(); await this.doWin([p], '花火大会が大成功した'); }
         return;
       }
       case 'yubiE': case 'yubiO': case 'sosuu': {
@@ -482,7 +490,7 @@ class Game {
         const ok = this.cond(p, k, 0);
         if (!ok) return this.mine(p, c);
         bin();
-        return this.doWin([p], {cHand: '一番身軽だった', cClean: '高みの見物が成功した', cFire: '花火が3つ、いい匂いだった', ichi: '一番星を見つけた'}[k]);
+        return this.doWin([p], {cHand: '一番身軽だった', cClean: '高みの見物が成功した', cFire: '花火が2つ、いい匂いだった', ichi: '一番星を見つけた'}[k]);
       }
       case 'p8': case 'manten': case 'tsuma': case 'warai': case 'chime': case 'michi': case 'tachi': return this.mine(p, c);
       case 'purin': {
@@ -529,7 +537,7 @@ class Game {
         await this.emit('note', {t: `${p.name}が${t.name}から1枚抜いて、すぐ出す`});
         return this.play(p, x);
       }
-      case 'daidan': bin(); return this.doWin(this.live, '大団円。みんなの勝ち');
+      case 'daidan': bin(); return this.live.length === 2 ? this.doWin(this.live, '大団円。2人で手を取り合った') : this.emit('note', {t: '拍手だけが響いた'});
       case 'inseki': bin(); return this.lose([this.pick(all)], d.die, d.a);
       case 'kusham': bin(); return this.lose([p], d.die, d.a);
       case 'clock': this.clocks.push({c, left: 3, fresh: 1}); return this.emit('put', {c});
@@ -554,7 +562,7 @@ class Game {
     const o = this.others(p);
     if (k === 'cHand') return o.every(q => q.hand.length > p.hand.length - held);
     if (k === 'cClean') return o.every(q => q.front.length);
-    if (k === 'cFire') return this.fires() === 3;
+    if (k === 'cFire') return this.fires() === 2;
     if (k === 'ichi') return o.every(q => !q.hand.some(c => D[c.k].st));
   }
 
@@ -570,13 +578,13 @@ class Game {
       if (k !== 'ichi' && this.cond(p, k, 1)) return 200;
       if (this.pts(p) + d.pt >= (k === 'manten' ? 100 : this.goal)) return 190;
     }
-    if (k === 'taikai') { const n = this.fires() + p.hand.filter(x => D[x.k].fire).length; return n >= 4 ? 200 : n === 3 ? 30 : 2; }
+    if (k === 'taikai') { const n = this.fires() + p.hand.filter(x => D[x.k].fire).length; return n >= 3 ? 200 : n === 2 ? 30 : 2; }
     if (th.length) {
       if (d.vs) return th.some(x => d.vs.includes(x.k)) ? 150 : 5;
-      const s = {abeko: 140, daidan: 130, sekiga: 120, mouik: 90, nuke: 70, haisha: 60, sosuu: 60, ichi: 60, kakina: -40, suberi: -40, kusham: -10};
+      const s = {abeko: 140, daidan: two ? 180 : -20, sekiga: 120, mouik: 90, nuke: 70, haisha: 60, sosuu: 60, ichi: 60, kakina: -40, suberi: -40, kusham: -10};
       return s[k] ?? (d.s ? 50 : 10);
     }
-    if (d.fire) return this.fires() === 3 ? -80 : this.fires() === 2 ? 4 : 16;
+    if (d.fire) return this.fires() === 2 ? -80 : this.fires() === 1 ? 6 : 16;
     if (d.vs) return 15;
     if (THREAT.includes(k)) return this.legal(p).length ? 36 : -5;
     if (k === 'purin') return two ? -20 : 24;
@@ -586,7 +594,7 @@ class Game {
     if (k === 'boxE') return 16;
     if (d.s) return this.turns <= this.P.length ? 14 : 26;
     return {p8: 40, cHand: 26, cClean: 26, cFire: 26, ichi: 14, manten: 12, nuke: 16, matta: 3, mizu: -10, omae: -10, suberi: -12, kakina: -15, haisha: 20, warai: 14,
-      daidan: p.ai === 'shin' && this.turns > this.P.length ? 20 : -12, chime: -12, inseki: p.ai === 'seka' ? 26 : 8, kusham: -90, clock: 18, abeko: 14, michi: 20, tachi: 34, fusen: 30, sekiga: this.pts(p) ? 0 : 14, mouik: 34, nebuso: 24, urikir: 8}[k] ?? 10;
+      daidan: two ? 180 : 0, chime: -12, inseki: p.ai === 'seka' ? 26 : 8, kusham: -90, clock: 18, abeko: 14, michi: 20, tachi: 34, fusen: 30, sekiga: this.pts(p) ? 0 : 14, mouik: 34, nebuso: 24, urikir: 8}[k] ?? 10;
   }
   think(p, q) {
     const R = this.rnd(), vs = q.opts.map(o => o.v);

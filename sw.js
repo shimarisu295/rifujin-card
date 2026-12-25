@@ -1,4 +1,4 @@
-const CACHE='rifujin-card-v3';
+const CACHE='rifujin-card-v4';
 const CORE=['./','./index.html','./manifest.json','./mqtt.min.js','./qrcode.js','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));
